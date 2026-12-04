@@ -163,11 +163,12 @@ function RatesPage() {
                   <SelectItem value="THB">THB</SelectItem>
                   <SelectItem value="USD">USD</SelectItem>
                   <SelectItem value="CNY">CNY</SelectItem>
+                  <SelectItem value="SGD">SG$ (Singapore Dollar)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Buy Rate (KS / 1 {source})</Label>
+              <Label>Buy Rate (KS / 1 {source === "SGD" ? "SG$" : source})</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -219,7 +220,7 @@ function RatesPage() {
                   <tr key={r.id} className="border-t">
                     <td className="px-3 py-2">{r.date}</td>
                     <td>
-                      <Badge variant="outline">{r.source}</Badge>
+                      <Badge variant="outline">{r.source === "SGD" ? "SG$" : r.source}</Badge>
                     </td>
                     <td className="font-medium">{Number(r.buy_rate).toFixed(2)}</td>
                     <td>{Number(r.sell_gap).toFixed(2)}</td>
@@ -243,7 +244,7 @@ function RatesPage() {
         <CardContent className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5 col-span-2">
-              <Label>{source} Price</Label>
+              <Label>{source === "SGD" ? "SG$ Price" : `${source} Price`}</Label>
               <Input
                 type="number"
                 value={thb || ""}
