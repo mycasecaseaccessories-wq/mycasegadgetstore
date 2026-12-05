@@ -127,7 +127,7 @@ function TrackPage() {
                       </div>
                     </div>
                     <div className="mt-3 space-y-1 border-t pt-3 text-sm">
-                      {(o.items ?? []).map((it: any) => (
+                      {(o.items ?? []).map((it: any) => { const fulfillment = it.fulfillment?.[0] ?? it.fulfillment ?? null; return (
                         <div key={it.id} className="flex justify-between">
                           <span className="flex flex-col gap-1">
                             <span>{it.product_name} ×{it.quantity}</span>
@@ -147,6 +147,13 @@ function TrackPage() {
                                   ETA: {it.estimated_arrival}
                                 </span>
                               )}
+                              {it.fulfillment_type === "PREORDER" && fulfillment && (
+                                <span className="flex flex-wrap items-center gap-1 text-[11px]">
+                                  <Badge variant="outline">{fulfillment.status}</Badge>
+                                  {fulfillment.shipping_provider && <span>{fulfillment.shipping_provider}</span>}
+                                  {fulfillment.tracking_number && <span>Tracking: {fulfillment.tracking_number}</span>}
+                                </span>
+                              )}
                               {it.fulfillment_type === "PREORDER" && Number(it.deposit_required ?? 0) > 0 && (
                                 <span className="text-[11px] text-muted-foreground">
                                   Deposit: {formatKS(Number(it.deposit_required))}
@@ -156,7 +163,7 @@ function TrackPage() {
                           </span>
                           <span>{formatKS(Number(it.line_total))}</span>
                         </div>
-                      ))}
+                      ); })}
                     </div>
                     {o.delivery_note && (
                       <p className="mt-2 text-xs text-muted-foreground">📍 {o.delivery_note}</p>
