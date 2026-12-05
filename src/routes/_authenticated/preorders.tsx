@@ -22,6 +22,12 @@ function PreordersPage() {
   const [search, setSearch] = useState("");
   const [shipmentItem, setShipmentItem] = useState<Row | null>(null);
   const [shortageItem, setShortageItem] = useState<Row | null>(null);
+  const [paymentItem, setPaymentItem] = useState<Row | null>(null);
+  const [paymentKind, setPaymentKind] = useState("deposit");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("none");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentNote, setPaymentNote] = useState("");
   const [carrier, setCarrier] = useState("");
   const [tracking, setTracking] = useState("");
   const [address, setAddress] = useState("");
@@ -38,11 +44,20 @@ function PreordersPage() {
     queryKey: ["preorder-management"],
     queryFn: async () => {
       const { data, error } = await (supabase.from("order_items" as any) as any)
-        .select("*, order:orders(id, order_no, customer_name, customer_phone, user_id, status), fulfillment:preorder_fulfillments(*)")
+        .select("*, order:orders(id, order_no, customer_name, customer_phone, user_id, status, total, deposit_amount, balance_amount, payment_status, payment_transactions:order_payment_transactions(*)), fulfillment:preorder_fulfillments(*)")
         .eq("fulfillment_type", "PREORDER")
         .order("id", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Row[];
+    },
+  });
+
+  const { data: paymentMethods = [] } = useQuery({
+    queryKey: ["preorder-payment-methods"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("payment_methods").select("id, provider, account_name, account_number").eq("is_active", true).order("sort_order");
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
@@ -60,11 +75,11 @@ function PreordersPage() {
     const current = row.fulfillment?.[0] ?? row.fulfillment ?? null;
     if (current?.id) {
       const { error } = await (supabase.from("preorder_fulfillments" as any) as any)
-        .update({ status, updated_at: new Date().toISOString() }).eq("id", current.id);
+        .update({ status, shipped_at: status === "shipped" ? new Date().toISOString() : current.shipped_at, delivered_at: status === "delivered" ? new Date().toISOString() : status === "shipped" ? null : current.delivered_at, updated_at: new Date().toISOString() }).eq("id", current.id);
       if (error) return toast.error(error.message);
     } else {
       const { error } = await (supabase.from("preorder_fulfillments" as any) as any)
-        .insert({ order_item_id: row.id, status });
+        .insert({ order_item_id: row.id, status, shipped_at: status === "shipped" ? new Date().toISOString() : null, delivered_at: status === "delivered" ? new Date().toISOString() : null });
       if (error) return toast.error(error.message);
     }
     toast.success("Fulfillment status updated");
@@ -96,6 +111,49 @@ function PreordersPage() {
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save shipment");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const savePayment = async () => {
+    if (!paymentItem?.order?.id) return;
+    const amount = Number(paymentAmount);
+    const transactions = paymentItem.order.payment_transactions ?? [];
+    const paid = transactions.reduce((sum: number, tx: Row) => sum + (tx.payment_kind === "refund" ? -Number(tx.amount) : Number(tx.amount)), 0);
+    const orderTotal = Number(paymentItem.order.total ?? 0);
+    if (!Number.isFinite(amount) || amount <= 0) return toast.error("Enter a valid amount");
+    if (paymentKind === "refund" && amount > paid) return toast.error("Refund cannot exceed the amount already paid");
+    if (paymentKind !== "refund" && amount > Math.max(0, orderTotal - paid)) return toast.error("Payment exceeds the remaining order balance");
+    setSaving(true);
+    try {
+      const { error: insertError } = await (supabase.from("order_payment_transactions" as any) as any).insert({
+        order_id: paymentItem.order.id,
+        payment_kind: paymentKind,
+        amount,
+        payment_method_id: paymentMethod === "none" ? null : paymentMethod,
+        reference: paymentReference.trim() || null,
+        note: paymentNote.trim() || null,
+      });
+      if (insertError) throw insertError;
+      const netPaid = Math.max(0, paid + (paymentKind === "refund" ? -amount : amount));
+      const hasRefund = paymentKind === "refund" || transactions.some((tx: Row) => tx.payment_kind === "refund");
+      const paymentStatus = netPaid >= orderTotal ? "paid" : netPaid > 0 ? "partial" : hasRefund ? "refunded" : "unpaid";
+      const { error: orderError } = await supabase.from("orders").update({
+        deposit_amount: netPaid,
+        balance_amount: Math.max(0, orderTotal - netPaid),
+        payment_status: paymentStatus,
+        updated_at: new Date().toISOString(),
+      }).eq("id", paymentItem.order.id);
+      if (orderError) throw orderError;
+      toast.success("Payment transaction recorded");
+      setPaymentItem(null);
+      setPaymentAmount("");
+      setPaymentReference("");
+      setPaymentNote("");
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not record payment");
     } finally {
       setSaving(false);
     }
@@ -153,7 +211,7 @@ function PreordersPage() {
       <Card><CardContent className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr>
-            <th className="px-4 py-3">Order / Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Deposit</th><th>Shipping</th><th className="px-4">Actions</th>
+            <th className="px-4 py-3">Order / Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Paid / Balance</th><th>Shipping</th><th className="px-4">Actions</th>
           </tr></thead>
           <tbody>
             {isLoading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Loading preorders…</td></tr>}
@@ -166,9 +224,10 @@ function PreordersPage() {
                 <td className="py-3"><p className="font-medium">{r.product_name}</p><p className="text-xs text-muted-foreground">{r.estimated_arrival || "ETA not set"}</p></td>
                 <td className="py-3">{r.quantity}</td>
                 <td className="py-3">{formatKS(r.line_total)}</td>
-                <td className="py-3"><p>{formatKS(r.deposit_paid ?? 0)} / {formatKS(r.deposit_required ?? 0)}</p><Badge variant="outline">{Number(r.deposit_required ?? 0) <= Number(r.deposit_paid ?? 0) ? "Deposit paid" : "Deposit pending"}</Badge></td>
+                <td className="py-3"><p>{formatKS((r.order?.payment_transactions ?? []).reduce((sum: number, tx: Row) => sum + (tx.payment_kind === "refund" ? -Number(tx.amount) : Number(tx.amount)), 0))} paid</p><p className="text-xs text-muted-foreground">{formatKS(Math.max(0, Number(r.order?.total ?? 0) - (r.order?.payment_transactions ?? []).reduce((sum: number, tx: Row) => sum + (tx.payment_kind === "refund" ? -Number(tx.amount) : Number(tx.amount)), 0)))} balance</p><Badge variant="outline">{r.order?.payment_status ?? "unpaid"}</Badge></td>
                 <td className="py-3"><Badge variant="outline">{f?.status ?? "pending"}</Badge>{f?.tracking_number && <p className="mt-1 text-xs text-muted-foreground">{f.shipping_provider}: {f.tracking_number}</p>}</td>
                 <td className="px-4 py-3"><div className="flex flex-wrap gap-1">
+                  <Button size="sm" variant="outline" onClick={() => { setPaymentItem(r); setPaymentKind("deposit"); setPaymentAmount(""); setPaymentMethod("none"); setPaymentReference(""); setPaymentNote(""); }}>Payment</Button>
                   <Button size="sm" variant="outline" onClick={() => { setShipmentItem(r); setRecipient(r.order?.customer_name ?? ""); setPhone(r.order?.customer_phone ?? ""); setAddress(f?.shipping_address ?? ""); setCarrier(f?.shipping_provider ?? ""); setTracking(f?.tracking_number ?? ""); setShippingFee(String(f?.shipping_fee ?? 0)); }}><Truck className="mr-1 h-3.5 w-3.5" /> Ship</Button>
                   <Select value={f?.status ?? "pending"} onValueChange={v => updateStatus(r, v)}>
                     <SelectTrigger className="h-9 w-32"><SelectValue /></SelectTrigger><SelectContent>
@@ -182,6 +241,24 @@ function PreordersPage() {
           </tbody>
         </table>
       </CardContent></Card>
+
+      <Dialog open={!!paymentItem} onOpenChange={v => !v && setPaymentItem(null)}>
+        <DialogContent className="max-w-lg"><DialogHeader><DialogTitle>Payment · Order #{paymentItem?.order?.order_no}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-md bg-muted p-3 text-sm">
+              <p>Order total: <strong>{formatKS(paymentItem?.order?.total ?? 0)}</strong></p>
+              <p>Net paid: <strong>{formatKS((paymentItem?.order?.payment_transactions ?? []).reduce((sum: number, tx: Row) => sum + (tx.payment_kind === "refund" ? -Number(tx.amount) : Number(tx.amount)), 0))}</strong></p>
+            </div>
+            <div className="space-y-1"><Label>Transaction type</Label><Select value={paymentKind} onValueChange={setPaymentKind}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="deposit">Deposit</SelectItem><SelectItem value="balance">Balance payment</SelectItem><SelectItem value="full">Full payment</SelectItem><SelectItem value="refund">Refund</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1"><Label>Amount (Ks)</Label><Input type="number" min="1" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></div>
+            <div className="space-y-1"><Label>Payment method</Label><Select value={paymentMethod} onValueChange={setPaymentMethod}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not specified</SelectItem>{paymentMethods.map((m: Row) => <SelectItem key={m.id} value={m.id}>{m.provider} · {m.account_name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1"><Label>Reference / Transaction ID</Label><Input value={paymentReference} onChange={e => setPaymentReference(e.target.value)} /></div>
+            <div className="space-y-1"><Label>Note</Label><Textarea value={paymentNote} onChange={e => setPaymentNote(e.target.value)} /></div>
+            <p className="text-xs text-muted-foreground">This records a manual transaction only. It does not connect to or trigger a payment gateway.</p>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentItem(null)}>Cancel</Button><Button onClick={savePayment} disabled={saving}>Save transaction</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!shipmentItem} onOpenChange={v => !v && setShipmentItem(null)}>
         <DialogContent className="max-w-lg"><DialogHeader><DialogTitle>Individual shipment · #{shipmentItem?.order?.order_no}</DialogTitle></DialogHeader>
