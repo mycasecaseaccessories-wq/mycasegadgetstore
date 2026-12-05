@@ -2,6 +2,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Package,
+  PackageCheck,
   Calculator,
   ShoppingCart,
   Users,
@@ -67,6 +68,7 @@ export function AppSidebar() {
     { title: t("nav.bulkVariants"), url: "/bulk-variants", icon: Layers, admin: false },
     { title: t("nav.calculator"), url: "/calculator", icon: Calculator, admin: false },
     { title: t("nav.orders"), url: "/orders", icon: ShoppingCart, admin: false },
+    { title: "Preorder Management", url: "/preorders", icon: PackageCheck, admin: false },
     { title: "Manual Sales", url: "/sales", icon: Receipt, admin: false },
     { title: t("nav.vouchers"), url: "/vouchers", icon: Receipt, admin: true },
     { title: t("nav.customers"), url: "/customers", icon: Users, admin: false },
