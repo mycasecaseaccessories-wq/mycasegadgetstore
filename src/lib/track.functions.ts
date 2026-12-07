@@ -2,9 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-/** Public order lookup by phone (+ optional order_no). No auth required. */
+/** Public order lookup by phone and order_no. No auth required. */
 export const trackOrders = createServerFn({ method: "POST" })
-  .inputValidator((input: { phone: string; orderNo?: string | null }) =>
+  .inputValidator((input: { phone: string; orderNo: string }) =>
     z
       .object({
         phone: z.string().trim().min(7).max(32),
