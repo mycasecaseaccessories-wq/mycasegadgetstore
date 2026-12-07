@@ -36,7 +36,7 @@ function bounds(period: Period, date: string, month: string, year: string) {
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 }
 function reportDate(value: string) {
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Yangon",
     year: "numeric",
