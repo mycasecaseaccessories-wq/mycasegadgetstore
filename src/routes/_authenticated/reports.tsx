@@ -86,7 +86,7 @@ function ReportsPage() {
     queryKey: ["business-reports-v2"],
     queryFn: async () => {
       const [orders, items, purchases, expenses] = await Promise.all([
-        fetchAll((from, to) => supabase.from("orders").select("id, order_no, total, status, payment_status, deposit_amount, balance_amount, delivery_status, order_source, created_at, updated_at").order("created_at", { ascending: true }).range(from, to)),
+        fetchAll((from, to) => supabase.from("orders").select("id, order_no, total, status, payment_status, deposit_amount, deposit_paid, balance_amount, delivery_status, order_source, created_at, updated_at").order("created_at", { ascending: true }).range(from, to)),
         fetchAll((from, to) => (supabase.from("order_items" as any) as any).select("id, order_id, product_id, product_name, quantity, unit_price, line_total, fulfillment_type, created_at, order:orders(id, order_no, status, delivery_status, order_source, created_at, updated_at), fulfillments:preorder_fulfillments(status, delivered_at)").order("created_at", { ascending: true }).range(from, to)),
         fetchAll((from, to) => (supabase.from("purchase_orders" as any) as any).select("id, po_no, supplier_name, status, total, ordered_at, received_at, items:purchase_order_items(id, product_id, product_name, variant, quantity, unit_cost, line_total, cargo_status)").order("ordered_at", { ascending: true }).range(from, to)),
         fetchAll((from, to) => supabase.from("expenses").select("id, amount, category, spent_at").order("spent_at", { ascending: true }).range(from, to)),
