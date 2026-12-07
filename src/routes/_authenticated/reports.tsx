@@ -137,7 +137,7 @@ function ReportsPage() {
     }
     for (const po of purchases) {
       for (const item of po.items ?? []) {
-        const product = ensureProduct(item.product_id, item.product_name || "Unknown product", item.variant_id);
+        const product = ensureProduct(item.product_id, item.product_name || "Unknown product", item.variant_id, item.variant_detail?.variant_code || item.product?.product_code);
         product.boughtQty += Number(item.quantity ?? 0);
         product.purchases += Number(item.line_total ?? (Number(item.quantity ?? 0) * Number(item.unit_cost ?? 0)));
       }
@@ -155,7 +155,7 @@ function ReportsPage() {
       if (!inRange(deliveredDate(order, fulfillments), range.from, range.to)) continue;
       const qty = Number(item.quantity ?? 0);
       const revenue = Number(item.line_total ?? 0);
-      const product = ensureProduct(item.product_id, item.product_name || "Unknown product", item.variant_id);
+      const product = ensureProduct(item.product_id, item.product_name || "Unknown product", item.variant_id, item.variant_detail?.variant_code || item.product?.product_code);
       const deliveredOn = deliveredDate(order, fulfillments);
       const history = (costHistory.get(keyFor(item.product_id, item.product_name || "Unknown product", item.variant_id)) ?? [])
         .filter((line) => line.receivedAt && line.receivedAt.slice(0, 10) <= deliveredOn.slice(0, 10));
