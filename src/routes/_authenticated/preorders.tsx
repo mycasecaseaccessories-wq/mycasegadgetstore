@@ -40,6 +40,7 @@ function PreordersPage() {
   const [shortageType, setShortageType] = useState("refund");
   const [alternative, setAlternative] = useState("");
   const [note, setNote] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
   const [saving, setSaving] = useState(false);
 
   const { data: rows = [], isLoading, error } = useQuery({
@@ -153,7 +154,10 @@ function PreordersPage() {
       const refundTotal = (row.order?.payment_transactions ?? [])
         .filter((tx: Row) => tx.payment_kind === "refund")
         .reduce((sum: number, tx: Row) => sum + Number(tx.amount), 0);
-      if (refundTotal < Number(caseItem.refund_amount ?? 0)) {
+      const alreadyClosedRefunds = (row.shortage_resolutions ?? [])
+        .filter((item: Row) => item.status === "refunded")
+        .reduce((sum: number, item: Row) => sum + Number(item.refund_amount ?? 0), 0);
+      if (refundTotal < alreadyClosedRefunds + Number(caseItem.refund_amount ?? 0)) {
         return toast.error("Record the actual refund in Payment before closing this shortage case");
       }
     }
@@ -184,6 +188,7 @@ function PreordersPage() {
       status: shortageType === "refund" ? "refund_pending" : "alternative_offered",
       alternative_product_name: shortageType === "alternative" ? alternative.trim() : null,
       admin_note: note.trim() || null,
+      customer_note: customerNote.trim() || null,
     });
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -191,6 +196,7 @@ function PreordersPage() {
     setShortageItem(null);
     setAlternative("");
     setNote("");
+    setCustomerNote("");
     await refresh();
   };
 
@@ -249,8 +255,8 @@ function PreordersPage() {
                       )}
                       {caseItem.status === "alternative_offered" && (
                         <div className="flex gap-1">
-                          <Button size="sm" variant="outline" onClick={() => updateShortageStatus(r, caseItem, "alternative_accepted")}>Accepted</Button>
-                          <Button size="sm" variant="ghost" onClick={() => updateShortageStatus(r, caseItem, "alternative_rejected")}>Declined</Button>
+                          <Button size="sm" variant="outline" onClick={() => updateShortageStatus(r, caseItem, "alternative_accepted")}>Mark accepted</Button>
+                          <Button size="sm" variant="ghost" onClick={() => updateShortageStatus(r, caseItem, "alternative_rejected")}>Mark declined</Button>
                         </div>
                       )}
                     </div>
@@ -264,7 +270,7 @@ function PreordersPage() {
                       {["pending","preparing","shipped","delivered","cancelled","returned"].map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <Button size="sm" variant="ghost" onClick={() => { setShortageItem(r); setShortageQty("1"); setShortageType("refund"); }}><AlertTriangle className="mr-1 h-3.5 w-3.5" /> Shortage</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setShortageItem(r); setShortageQty("1"); setShortageType("refund"); setCustomerNote(""); setNote(""); setAlternative(""); }}><AlertTriangle className="mr-1 h-3.5 w-3.5" /> Shortage</Button>
                 </div></td>
               </tr>;
             })}
@@ -310,6 +316,7 @@ function PreordersPage() {
             <div className="space-y-1"><Label>Shortage quantity (ordered: {shortageItem?.quantity})</Label><Input type="number" min="1" max={shortageItem?.quantity} value={shortageQty} onChange={e => setShortageQty(e.target.value)} /></div>
             <div className="space-y-1"><Label>Customer resolution</Label><Select value={shortageType} onValueChange={setShortageType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="refund">Refund</SelectItem><SelectItem value="alternative">Offer alternative product</SelectItem></SelectContent></Select></div>
             {shortageType === "alternative" && <div className="space-y-1"><Label>Alternative product</Label><Input value={alternative} onChange={e => setAlternative(e.target.value)} placeholder="Product / variant offered" /></div>}
+            <div className="space-y-1"><Label>Message shown to customer</Label><Textarea value={customerNote} onChange={e => setCustomerNote(e.target.value)} placeholder="Explain the refund or alternative option" /></div>
             <div className="space-y-1"><Label>Internal note</Label><Textarea value={note} onChange={e => setNote(e.target.value)} /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setShortageItem(null)}>Cancel</Button><Button onClick={saveShortage} disabled={saving}>Create shortage case</Button></DialogFooter>
