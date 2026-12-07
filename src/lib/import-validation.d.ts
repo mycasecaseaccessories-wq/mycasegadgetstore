@@ -1,0 +1,6 @@
+export type ImportKind = "customers" | "sales" | "purchases";
+export type ParsedRow = Record<string, string>;
+export function splitDelimitedLine(line: string, delimiter: string): string[];
+export function validDate(value: string | undefined): string;
+export function validateImportRows(rows: ParsedRow[], kind: ImportKind, rowNumbers?: number[]): string | null;
+export function parseTable(text: string, kind: ImportKind): { rows: ParsedRow[]; error: string | null };
