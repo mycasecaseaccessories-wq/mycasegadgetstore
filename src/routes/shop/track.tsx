@@ -159,6 +159,14 @@ function TrackPage() {
                                   Deposit: {formatKS(Number(it.deposit_required))}
                                 </span>
                               )}
+                              {(it.shortage_resolutions ?? []).map((issue: any) => (
+                                <span key={issue.status + issue.resolution_type + issue.shortage_quantity} className="flex flex-wrap items-center gap-1 text-[11px]">
+                                  <Badge variant="outline">Supplier shortage · {issue.shortage_quantity} item(s)</Badge>
+                                  {issue.resolution_type === "refund" && <span>Refund: {formatKS(Number(issue.refund_amount ?? 0))} · {issue.status}</span>}
+                                  {issue.resolution_type === "alternative" && <span>Alternative: {issue.alternative_product_name}{issue.alternative_variant ? ` · ${issue.alternative_variant}` : ""} · {issue.status}</span>}
+                                  {issue.customer_note && <span>{issue.customer_note}</span>}
+                                </span>
+                              ))}
                             </span>
                           </span>
                           <span>{formatKS(Number(it.line_total))}</span>
