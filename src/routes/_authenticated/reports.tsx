@@ -89,10 +89,11 @@ function csvCell(value: unknown) {
 
 function ReportsPage() {
   const now = new Date();
+  const today = reportDate(now.toISOString());
   const [period, setPeriod] = useState<Period>("month");
-  const [selectedDate, setSelectedDate] = useState(localDate(now));
-  const [selectedMonth, setSelectedMonth] = useState(localDate(now).slice(0, 7));
-  const [selectedYear, setSelectedYear] = useState(String(now.getFullYear()));
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
+  const [selectedYear, setSelectedYear] = useState(today.slice(0, 4));
   const range = bounds(period, selectedDate, selectedMonth, selectedYear);
 
   const { data, isLoading, error } = useQuery({
@@ -270,10 +271,10 @@ function ReportsPage() {
 
   const setQuickPeriod = (next: Period) => {
     setPeriod(next);
-    const d = new Date();
-    setSelectedDate(localDate(d));
-    setSelectedMonth(localDate(d).slice(0, 7));
-    setSelectedYear(String(d.getFullYear()));
+    const today = reportDate(new Date().toISOString());
+    setSelectedDate(today);
+    setSelectedMonth(today.slice(0, 7));
+    setSelectedYear(today.slice(0, 4));
   };
 
   return <div className="space-y-4">
