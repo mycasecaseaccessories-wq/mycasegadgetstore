@@ -13,12 +13,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { formatKS } from "@/lib/format";
 import { toast } from "sonner";
+import { useRoles } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated/preorders")({ component: PreordersPage });
 type Row = any;
 
 function PreordersPage() {
   const qc = useQueryClient();
+  const { isStaff, loading: rolesLoading } = useRoles();
   const [search, setSearch] = useState("");
   const [shipmentItem, setShipmentItem] = useState<Row | null>(null);
   const [shortageItem, setShortageItem] = useState<Row | null>(null);
@@ -42,6 +44,7 @@ function PreordersPage() {
 
   const { data: rows = [], isLoading, error } = useQuery({
     queryKey: ["preorder-management"],
+    enabled: isStaff && !rolesLoading,
     queryFn: async () => {
       const { data, error } = await (supabase.from("order_items" as any) as any)
         .select("*, order:orders(id, order_no, customer_name, customer_phone, user_id, status, total, deposit_amount, balance_amount, payment_status, payment_transactions:order_payment_transactions(*)), fulfillment:preorder_fulfillments(*)")
@@ -54,6 +57,7 @@ function PreordersPage() {
 
   const { data: paymentMethods = [] } = useQuery({
     queryKey: ["preorder-payment-methods"],
+    enabled: isStaff && !rolesLoading,
     queryFn: async () => {
       const { data, error } = await supabase.from("payment_methods").select("id, provider, account_name, account_number").eq("is_active", true).order("sort_order");
       if (error) throw error;
@@ -98,8 +102,8 @@ function PreordersPage() {
         shipping_provider: carrier.trim() || null,
         tracking_number: tracking.trim() || null,
         shipping_fee: Math.max(0, Number(shippingFee) || 0),
-        status: "shipped",
-        shipped_at: new Date().toISOString(),
+        status: tracking.trim() ? "shipped" : "preparing",
+        shipped_at: tracking.trim() ? new Date().toISOString() : null,
         updated_at: new Date().toISOString(),
       };
       const result = current?.id
@@ -119,33 +123,18 @@ function PreordersPage() {
   const savePayment = async () => {
     if (!paymentItem?.order?.id) return;
     const amount = Number(paymentAmount);
-    const transactions = paymentItem.order.payment_transactions ?? [];
-    const paid = transactions.reduce((sum: number, tx: Row) => sum + (tx.payment_kind === "refund" ? -Number(tx.amount) : Number(tx.amount)), 0);
-    const orderTotal = Number(paymentItem.order.total ?? 0);
     if (!Number.isFinite(amount) || amount <= 0) return toast.error("Enter a valid amount");
-    if (paymentKind === "refund" && amount > paid) return toast.error("Refund cannot exceed the amount already paid");
-    if (paymentKind !== "refund" && amount > Math.max(0, orderTotal - paid)) return toast.error("Payment exceeds the remaining order balance");
     setSaving(true);
     try {
-      const { error: insertError } = await (supabase.from("order_payment_transactions" as any) as any).insert({
-        order_id: paymentItem.order.id,
-        payment_kind: paymentKind,
-        amount,
-        payment_method_id: paymentMethod === "none" ? null : paymentMethod,
-        reference: paymentReference.trim() || null,
-        note: paymentNote.trim() || null,
+      const { error } = await (supabase.rpc as any)("record_preorder_payment", {
+        p_order_id: paymentItem.order.id,
+        p_payment_kind: paymentKind,
+        p_amount: amount,
+        p_payment_method_id: paymentMethod === "none" ? null : paymentMethod,
+        p_reference: paymentReference.trim() || null,
+        p_note: paymentNote.trim() || null,
       });
-      if (insertError) throw insertError;
-      const netPaid = Math.max(0, paid + (paymentKind === "refund" ? -amount : amount));
-      const hasRefund = paymentKind === "refund" || transactions.some((tx: Row) => tx.payment_kind === "refund");
-      const paymentStatus = netPaid >= orderTotal ? "paid" : netPaid > 0 ? "partial" : hasRefund ? "refunded" : "unpaid";
-      const { error: orderError } = await supabase.from("orders").update({
-        deposit_amount: netPaid,
-        balance_amount: Math.max(0, orderTotal - netPaid),
-        payment_status: paymentStatus,
-        updated_at: new Date().toISOString(),
-      }).eq("id", paymentItem.order.id);
-      if (orderError) throw orderError;
+      if (error) throw error;
       toast.success("Payment transaction recorded");
       setPaymentItem(null);
       setPaymentAmount("");
@@ -172,6 +161,7 @@ function PreordersPage() {
     const { error } = await (supabase.from("preorder_shortage_resolutions" as any) as any).insert({
       order_item_id: shortageItem.id,
       shortage_quantity: qty,
+      refund_amount: shortageType === "refund" ? Number(((Number(shortageItem.line_total) / Number(shortageItem.quantity)) * qty).toFixed(2)) : null,
       resolution_type: shortageType,
       status: shortageType === "refund" ? "refund_pending" : "alternative_offered",
       alternative_product_name: shortageType === "alternative" ? alternative.trim() : null,
@@ -192,6 +182,9 @@ function PreordersPage() {
     waiting: rows.filter((r: Row) => !((r.fulfillment?.[0] ?? r.fulfillment)?.status === "delivered")).length,
   };
 
+  if (rolesLoading) return <div className="p-8 text-center text-muted-foreground">Checking access…</div>;
+  if (!isStaff) return <div className="p-8 text-center text-destructive">Admin or staff permission required.</div>;
+
   return (
     <div className="space-y-4">
       <div>
@@ -211,7 +204,7 @@ function PreordersPage() {
       <Card><CardContent className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr>
-            <th className="px-4 py-3">Order / Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Paid / Balance</th><th>Shipping</th><th className="px-4">Actions</th>
+            <th className="px-4 py-3">Order / Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Order Paid / Balance</th><th>Shipping</th><th className="px-4">Actions</th>
           </tr></thead>
           <tbody>
             {isLoading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Loading preorders…</td></tr>}
