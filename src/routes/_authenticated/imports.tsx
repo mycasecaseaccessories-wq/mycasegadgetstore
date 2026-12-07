@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { parseTable, validDate, validateImportRows, type ParsedRow } from "@/lib/import-validation";
 
 export const Route = createFileRoute("/_authenticated/imports")({
   component: () => (
@@ -34,79 +35,6 @@ const headers: Record<ImportKind, string[]> = {
   sales: ["date", "customer_name", "phone", "phone_2", "address", "city", "region", "product_name", "quantity", "unit_price", "deposit", "delivery_status", "tracking_number", "note"],
   purchases: ["ordered_at", "supplier_name", "product_name", "quantity", "unit_cost", "tracking_code", "cargo_status", "note"],
 };
-
-function splitDelimitedLine(line: string, delimiter: string): string[] {
-  const values: string[] = [];
-  let value = "";
-  let quoted = false;
-  let quoteClosed = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const char = line[i];
-    if (char === '"') {
-      if (quoted && line[i + 1] === '"') {
-        value += '"';
-        i += 1;
-      } else if (quoted) {
-        quoted = false;
-        quoteClosed = true;
-      } else if (!quoteClosed && value.trim() === "") {
-        value = "";
-        quoted = true;
-      } else {
-        throw new Error("Unexpected quote in an unquoted field.");
-      }
-    } else if (char === delimiter && !quoted) {
-      values.push(value.trim());
-      value = "";
-      quoteClosed = false;
-    } else if (quoteClosed && !/\s/.test(char)) {
-      throw new Error("Unexpected characters after a closing quote.");
-    } else if (!quoteClosed) {
-      value += char;
-    }
-  }
-  if (quoted) throw new Error("Unclosed quoted field. Check the quotation marks.");
-  values.push(value.trim());
-  return values;
-}
-
-function parseTable(text: string, kind: ImportKind): { rows: ParsedRow[]; error: string | null } {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line, index) => ({ line, lineNumber: index + 1 })).filter(({ line }) => line.trim().length > 0);
-  if (lines.length < 2) return { rows: [], error: "Add a header row and at least one data row." };
-  const delimiter = lines[0].line.includes("\t") ? "\t" : ",";
-  let columns: string[];
-  try {
-    columns = splitDelimitedLine(lines[0].line, delimiter).map((v) => v.trim().toLowerCase());
-  } catch (error) {
-    return { rows: [], error: `Header row: ${error instanceof Error ? error.message : "Invalid quoted field."}` };
-  }
-  const required = kind === "customers" ? ["name"] : kind === "sales" ? ["date", "customer_name", "product_name", "quantity", "unit_price"] : ["ordered_at", "supplier_name", "product_name", "quantity", "unit_cost"];
-  const missing = required.filter((key) => !columns.includes(key));
-  if (missing.length) return { rows: [], error: `Missing required columns: ${missing.join(", ")}` };
-  if (columns.some((column) => !column)) return { rows: [], error: "Blank column header found. Give every column a name." };
-  if (new Set(columns).size !== columns.length) {
-    return { rows: [], error: "Duplicate column names found. Keep each header only once." };
-  }
-  const rows: ParsedRow[] = [];
-  const rowNumbers: number[] = [];
-  for (let index = 1; index < lines.length; index += 1) {
-    const { line, lineNumber } = lines[index];
-    let values: string[];
-    try {
-      values = splitDelimitedLine(line, delimiter);
-    } catch (error) {
-      return { rows: [], error: `Row ${lineNumber}: ${error instanceof Error ? error.message : "Invalid quoted field."}` };
-    }
-    if (values.length !== columns.length) {
-      return { rows: [], error: `Row ${lineNumber} has ${values.length} columns; expected ${columns.length}. Check missing or extra tab/comma separators.` };
-    }
-    rows.push(Object.fromEntries(columns.map((column, valueIndex) => [column, values[valueIndex] ?? ""])));
-    rowNumbers.push(lineNumber);
-  }
-  const validationError = validateImportRows(rows, kind, rowNumbers);
-  if (validationError) return { rows: [], error: validationError };
-  return { rows, error: null };
-}
 
 function numberValue(value: string | undefined, fallback = 0) {
   const n = Number(String(value ?? "").replace(/[, ]/g, ""));
