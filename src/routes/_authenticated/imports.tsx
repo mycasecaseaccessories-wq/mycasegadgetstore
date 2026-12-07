@@ -137,7 +137,7 @@ function ImportsPage() {
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Records</p>
         <h2 className="mt-1 text-2xl font-bold">Paste / Import Records</h2>
-        <p className="text-sm text-muted-foreground">Import customer, manual sale and purchase rows from Excel or Google Sheets. Use tab-separated values (TSV) for addresses and notes; CSV values in quotes are also supported.</p>
+        <p className="text-sm text-muted-foreground">Import customer, manual sale and purchase rows from Excel or Google Sheets. Use tab-separated values (TSV) for addresses and notes; single-line quoted CSV values are supported. Multiline quoted cells are not supported.</p>
       </div>
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ClipboardPaste className="h-4 w-4 text-primary" />Choose import type</CardTitle></CardHeader>
