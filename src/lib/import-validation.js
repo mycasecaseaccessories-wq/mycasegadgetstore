@@ -22,7 +22,7 @@ export function splitDelimitedLine(line, delimiter) {
       values.push(value.trim());
       value = "";
       quoteClosed = false;
-    } else if (quoteClosed && !/\\s/.test(char)) {
+    } else if (quoteClosed && !/\s/.test(char)) {
       throw new Error("Unexpected characters after a closing quote.");
     } else if (!quoteClosed) {
       value += char;
@@ -35,7 +35,7 @@ export function splitDelimitedLine(line, delimiter) {
 
 export function validDate(value) {
   const date = value?.trim() ?? "";
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error(`Invalid or missing date: ${date || "(blank)"}. Use YYYY-MM-DD.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Invalid or missing date: ${date || "(blank)"}. Use YYYY-MM-DD.`);
   const parsed = new Date(`${date}T00:00:00.000Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
     throw new Error(`Invalid calendar date: ${date}`);
@@ -49,7 +49,7 @@ export function validateImportRows(rows, kind, rowNumbers = []) {
     const rowNumber = rowNumbers[index] ?? index + 2;
     if (kind === "customers") {
       if (!row.name?.trim()) return `Row ${rowNumber}: customer name is required.`;
-      const phone = row.phone?.replace(/[\\s-]/g, "") ?? "";
+      const phone = row.phone?.replace(/[\s-]/g, "") ?? "";
       if (phone && seenPhones.has(phone)) return `Row ${rowNumber}: duplicate phone number ${phone} appears more than once in this import.`;
       if (phone) seenPhones.add(phone);
       continue;
@@ -84,9 +84,9 @@ export function validateImportRows(rows, kind, rowNumbers = []) {
 }
 
 export function parseTable(text, kind) {
-  const lines = text.replace(/^\\uFEFF/, "").split(/\\r?\\n/).map((line, index) => ({ line, lineNumber: index + 1 })).filter(({ line }) => line.trim().length > 0);
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line, index) => ({ line, lineNumber: index + 1 })).filter(({ line }) => line.trim().length > 0);
   if (lines.length < 2) return { rows: [], error: "Add a header row and at least one data row." };
-  const delimiter = lines[0].line.includes("\\t") ? "\\t" : ",";
+  const delimiter = lines[0].line.includes("\t") ? "\t" : ",";
   let columns;
   try {
     columns = splitDelimitedLine(lines[0].line, delimiter).map((v) => v.trim().toLowerCase());
