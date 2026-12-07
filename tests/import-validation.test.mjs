@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.js";
+import { insertParentWithChild, parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.js";
 
 test("parses tab-separated values and preserves blank optional fields", () => {
   const result = parseTable("name\tphone\taddress\nAye\t09123\tYangon", "customers");
@@ -64,4 +64,30 @@ test("rejects unsupported delivery and cargo states", () => {
   assert.match(sale.error, /unsupported delivery status LOST/);
   const purchase = parseTable("ordered_at,supplier_name,product_name,quantity,unit_cost,cargo_status\n2026-12-08,Supplier,Case,1,100,DELIVERED", "purchases");
   assert.match(purchase.error, /unsupported cargo status delivered/);
+});
+
+test("rolls back a parent when its child insert fails", async () => {
+  const calls = [];
+  await assert.rejects(
+    insertParentWithChild({
+      entityLabel: "Sale",
+      createParent: async () => ({ id: "sale-1" }),
+      createChild: async () => { calls.push("child"); throw new Error("item constraint failed"); },
+      rollbackParent: async (parent) => { calls.push(`rollback:${parent.id}`); },
+    }),
+    /item constraint failed/,
+  );
+  assert.deepEqual(calls, ["child", "rollback:sale-1"]);
+});
+
+test("reports parent rollback failures with the affected record id", async () => {
+  await assert.rejects(
+    insertParentWithChild({
+      entityLabel: "Purchase order",
+      createParent: async () => ({ id: "po-9" }),
+      createChild: async () => { throw new Error("line insert failed"); },
+      rollbackParent: async () => { throw new Error("delete denied"); },
+    }),
+    /Purchase order item save failed .*rollback also failed .*po-9/,
+  );
 });
