@@ -47,7 +47,7 @@ function PreordersPage() {
     enabled: isStaff && !rolesLoading,
     queryFn: async () => {
       const { data, error } = await (supabase.from("order_items" as any) as any)
-        .select("*, order:orders(id, order_no, customer_name, customer_phone, user_id, status, total, deposit_amount, balance_amount, payment_status, payment_transactions:order_payment_transactions(*)), fulfillment:preorder_fulfillments(*)")
+        .select("*, order:orders(id, order_no, customer_name, customer_phone, user_id, status, total, deposit_amount, balance_amount, payment_status, payment_transactions:order_payment_transactions(*)), fulfillment:preorder_fulfillments(*), shortage_resolutions:preorder_shortage_resolutions(*)")
         .eq("fulfillment_type", "PREORDER")
         .order("id", { ascending: false });
       if (error) throw error;
@@ -148,6 +148,24 @@ function PreordersPage() {
     }
   };
 
+  const updateShortageStatus = async (row: Row, caseItem: Row, status: string) => {
+    if (status === "refunded") {
+      const refundTotal = (row.order?.payment_transactions ?? [])
+        .filter((tx: Row) => tx.payment_kind === "refund")
+        .reduce((sum: number, tx: Row) => sum + Number(tx.amount), 0);
+      if (refundTotal < Number(caseItem.refund_amount ?? 0)) {
+        return toast.error("Record the actual refund in Payment before closing this shortage case");
+      }
+    }
+    const isResolved = ["refunded", "alternative_accepted", "resolved"].includes(status);
+    const { error } = await (supabase.from("preorder_shortage_resolutions" as any) as any)
+      .update({ status, resolved_at: isResolved ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
+      .eq("id", caseItem.id);
+    if (error) return toast.error(error.message);
+    toast.success("Shortage case updated");
+    await refresh();
+  };
+
   const saveShortage = async () => {
     if (!shortageItem) return;
     const qty = Number(shortageQty);
@@ -204,10 +222,10 @@ function PreordersPage() {
       <Card><CardContent className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr>
-            <th className="px-4 py-3">Order / Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Order Paid / Balance</th><th>Shipping</th><th className="px-4">Actions</th>
+            <th className="px-4 py-3">Order / Customer</th><th>Product</th><th>Qty</th><th>Total</th><th>Order Paid / Balance</th><th>Shipping</th><th>Supplier issue</th><th className="px-4">Actions</th>
           </tr></thead>
           <tbody>
-            {isLoading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Loading preorders…</td></tr>}
+            {isLoading && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Loading preorders…</td></tr>}
             {error && <tr><td colSpan={7} className="p-8 text-center text-destructive">{(error as Error).message}</td></tr>}
             {!isLoading && filtered.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No preorder items found</td></tr>}
             {filtered.map((r: Row) => {
@@ -219,6 +237,25 @@ function PreordersPage() {
                 <td className="py-3">{formatKS(r.line_total)}</td>
                 <td className="py-3"><p>{formatKS((r.order?.payment_transactions ?? []).reduce((sum: number, tx: Row) => sum + (tx.payment_kind === "refund" ? -Number(tx.amount) : Number(tx.amount)), 0))} paid</p><p className="text-xs text-muted-foreground">{formatKS(Math.max(0, Number(r.order?.total ?? 0) - (r.order?.payment_transactions ?? []).reduce((sum: number, tx: Row) => sum + (tx.payment_kind === "refund" ? -Number(tx.amount) : Number(tx.amount)), 0)))} balance</p><Badge variant="outline">{r.order?.payment_status ?? "unpaid"}</Badge></td>
                 <td className="py-3"><Badge variant="outline">{f?.status ?? "pending"}</Badge>{f?.tracking_number && <p className="mt-1 text-xs text-muted-foreground">{f.shipping_provider}: {f.tracking_number}</p>}</td>
+                <td className="py-3">
+                  {(r.shortage_resolutions ?? []).map((caseItem: Row) => (
+                    <div key={caseItem.id} className="mb-2 space-y-1">
+                      <Badge variant="outline">{caseItem.status}</Badge>
+                      <p className="text-xs text-muted-foreground">
+                        {caseItem.resolution_type === "refund" ? `Refund: ${formatKS(caseItem.refund_amount ?? 0)}` : caseItem.alternative_product_name}
+                      </p>
+                      {caseItem.status === "refund_pending" && (
+                        <Button size="sm" variant="outline" onClick={() => updateShortageStatus(r, caseItem, "refunded")}>Mark refunded</Button>
+                      )}
+                      {caseItem.status === "alternative_offered" && (
+                        <div className="flex gap-1">
+                          <Button size="sm" variant="outline" onClick={() => updateShortageStatus(r, caseItem, "alternative_accepted")}>Accepted</Button>
+                          <Button size="sm" variant="ghost" onClick={() => updateShortageStatus(r, caseItem, "alternative_rejected")}>Declined</Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </td>
                 <td className="px-4 py-3"><div className="flex flex-wrap gap-1">
                   <Button size="sm" variant="outline" onClick={() => { setPaymentItem(r); setPaymentKind("deposit"); setPaymentAmount(""); setPaymentMethod("none"); setPaymentReference(""); setPaymentNote(""); }}>Payment</Button>
                   <Button size="sm" variant="outline" onClick={() => { setShipmentItem(r); setRecipient(r.order?.customer_name ?? ""); setPhone(r.order?.customer_phone ?? ""); setAddress(f?.shipping_address ?? ""); setCarrier(f?.shipping_provider ?? ""); setTracking(f?.tracking_number ?? ""); setShippingFee(String(f?.shipping_fee ?? 0)); }}><Truck className="mr-1 h-3.5 w-3.5" /> Ship</Button>
