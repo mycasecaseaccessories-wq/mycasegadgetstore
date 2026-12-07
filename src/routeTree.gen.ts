@@ -327,6 +327,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/ledger': typeof AuthenticatedLedgerRoute
   '/orders': typeof AuthenticatedOrdersRoute
+  '/preorders': typeof AuthenticatedPreordersRoute
   '/payment-methods': typeof AuthenticatedPaymentMethodsRoute
   '/products': typeof AuthenticatedProductsRoute
   '/purchase-orders': typeof AuthenticatedPurchaseOrdersRoute
@@ -415,6 +416,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/ledger'
     | '/orders'
+    | '/preorders'
     | '/preorders'
     | '/payment-methods'
     | '/products'
