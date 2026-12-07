@@ -295,7 +295,10 @@ async function savePurchases(rows: ParsedRow[], products: { id: string; name: st
       cargo_status,
     } as any);
     if (itemError) {
-      await supabase.from("purchase_orders").delete().eq("id", po.id);
+      const { error: rollbackError } = await supabase.from("purchase_orders").delete().eq("id", po.id);
+      if (rollbackError) {
+        throw new Error(`Purchase item save failed (${itemError.message}); purchase order rollback also failed (${rollbackError.message}). Please inspect purchase order ${po.id}.`);
+      }
       throw itemError;
     }
   }
