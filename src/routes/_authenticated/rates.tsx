@@ -39,6 +39,7 @@ function RatesPage() {
   const qc = useQueryClient();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [source, setSource] = useState("THB");
+  const [sourcePreferenceLoaded, setSourcePreferenceLoaded] = useState(false);
   const [buyRate, setBuyRate] = useState<number>(0);
   const [sellGap, setSellGap] = useState<number>(0);
   const [note, setNote] = useState("");
@@ -62,16 +63,32 @@ function RatesPage() {
     rates.find((rate) => rate.source === nextSource);
 
   useEffect(() => {
-    if (latest && !rateInitialized) {
-      setBuyRate(Number(latest.buy_rate));
-      setSellGap(Number(latest.sell_gap));
-      setSource(latest.source);
-      setRateInitialized(true);
+    const savedSource = window.localStorage.getItem("mycase-rates-selected-source");
+    if (savedSource && ["THB", "USD", "CNY", "SGD"].includes(savedSource)) {
+      setSource(savedSource);
     }
-  }, [latest, rateInitialized]);
+    setSourcePreferenceLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!sourcePreferenceLoaded || !latest || rateInitialized) return;
+
+    const savedSource = window.localStorage.getItem("mycase-rates-selected-source");
+    const initialSource =
+      savedSource && ["THB", "USD", "CNY", "SGD"].includes(savedSource)
+        ? savedSource
+        : latest.source;
+
+    setSource(initialSource);
+    const matchingRate = latestRateBySource(initialSource);
+    setBuyRate(matchingRate ? Number(matchingRate.buy_rate) : 0);
+    setSellGap(matchingRate ? Number(matchingRate.sell_gap) : 0);
+    setRateInitialized(true);
+  }, [latest, rates, rateInitialized, sourcePreferenceLoaded]);
 
   const handleSourceChange = (nextSource: string) => {
     setSource(nextSource);
+    window.localStorage.setItem("mycase-rates-selected-source", nextSource);
     const matchingRate = latestRateBySource(nextSource);
     setBuyRate(matchingRate ? Number(matchingRate.buy_rate) : 0);
     setSellGap(matchingRate ? Number(matchingRate.sell_gap) : 0);
