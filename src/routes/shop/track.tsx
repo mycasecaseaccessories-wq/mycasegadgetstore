@@ -50,7 +50,7 @@ function TrackPage() {
     enabled: !!submitted,
     queryFn: async () => {
       const res = await trackFn({
-        data: { phone: submitted!.phone.trim(), orderNo: submitted!.orderNo || null },
+        data: { phone: submitted!.phone.trim(), orderNo: submitted!.orderNo.trim() },
       });
       return res.orders;
     },
@@ -77,14 +77,14 @@ function TrackPage() {
                 onChange={(e) => setPhone(e.target.value)}
               />
               <Input
-                placeholder="Order # (optional)"
+                placeholder="Order # *"
                 value={orderNo}
                 onChange={(e) => setOrderNo(e.target.value)}
               />
             </div>
             <Button
-              onClick={() => phone.trim() && setSubmitted({ phone, orderNo })}
-              disabled={!phone.trim()}
+              onClick={() => phone.trim() && orderNo.trim() && setSubmitted({ phone, orderNo })}
+              disabled={!phone.trim() || !orderNo.trim()}
               className="w-full sm:w-auto"
             >
               <Search className="mr-2 h-4 w-4" />
