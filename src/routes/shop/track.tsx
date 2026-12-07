@@ -116,7 +116,7 @@ function TrackPage() {
                           {statusBadge(o.status)}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {formatDate(o.created_at)} · {o.customer_name}
+                          {formatDate(o.created_at)}
                         </p>
                       </div>
                       <div className="text-right">
@@ -165,9 +165,6 @@ function TrackPage() {
                         </div>
                       ); })}
                     </div>
-                    {o.delivery_note && (
-                      <p className="mt-2 text-xs text-muted-foreground">📍 {o.delivery_note}</p>
-                    )}
                   </CardContent>
                 </Card>
               ))}
