@@ -155,7 +155,7 @@ function ReportsPage() {
       if (!inRange(deliveredDate(order, fulfillments), range.from, range.to)) continue;
       const qty = Number(item.quantity ?? 0);
       const revenue = Number(item.line_total ?? 0);
-      const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
+      const product = ensureProduct(item.product_id, item.product_name || "Unknown product", item.variant_id);
       const deliveredOn = deliveredDate(order, fulfillments);
       const history = (costHistory.get(keyFor(item.product_id, item.product_name || "Unknown product", item.variant_id)) ?? [])
         .filter((line) => line.receivedAt && line.receivedAt.slice(0, 10) <= deliveredOn.slice(0, 10));
