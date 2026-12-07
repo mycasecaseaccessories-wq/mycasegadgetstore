@@ -136,3 +136,8 @@ export async function insertParentWithChild({ createParent, createChild, rollbac
   }
   return parent;
 }
+
+export function getUnknownProducts(rows, products) {
+  const productNames = new Set(products.map((product) => product.name.trim().toLowerCase()));
+  return [...new Set(rows.map((row) => row.product_name?.trim()).filter((name) => Boolean(name) && !productNames.has(name.toLowerCase())))];
+}
