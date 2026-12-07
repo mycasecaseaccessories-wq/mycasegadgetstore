@@ -252,6 +252,15 @@ BEGIN
   FROM public.order_payment_transactions
   WHERE order_id = p_order_id;
 
+  IF p_payment_kind = 'deposit'
+    AND p_amount > GREATEST(0, COALESCE(v_order.deposit_total, 0) - LEAST(v_paid, COALESCE(v_order.deposit_total, 0))) THEN
+    RAISE EXCEPTION 'Deposit exceeds the remaining required deposit';
+  END IF;
+  IF p_payment_kind = 'full'
+    AND ABS(p_amount - GREATEST(0, v_order.total - v_paid)) > 0.01 THEN
+    RAISE EXCEPTION 'Full payment must settle the remaining order balance';
+  END IF;
+
   IF p_payment_kind = 'refund' THEN
     IF p_amount > v_paid THEN
       RAISE EXCEPTION 'Refund cannot exceed the amount already paid';
