@@ -137,7 +137,7 @@ function ReportsPage() {
     }
     for (const po of purchases) {
       for (const item of po.items ?? []) {
-        const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
+        const product = ensureProduct(item.product_id, item.product_name || "Unknown product", item.variant_id);
         product.boughtQty += Number(item.quantity ?? 0);
         product.purchases += Number(item.line_total ?? (Number(item.quantity ?? 0) * Number(item.unit_cost ?? 0)));
       }
