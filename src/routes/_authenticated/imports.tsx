@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { parseTable, validDate, validateImportRows } from "@/lib/import-validation";
+import { insertParentWithChild, parseTable, validDate, validateImportRows } from "@/lib/import-validation";
 
 export const Route = createFileRoute("/_authenticated/imports")({
   component: () => (
@@ -196,31 +196,39 @@ async function saveSales(rows: ParsedRow[], products: { id: string; name: string
     const deposit = Math.min(total, Math.max(0, numberValue(row.deposit)));
     const deliveryStatus = (row.delivery_status || "PENDING").toUpperCase();
     const allowedDelivery = ["PENDING", "PREPARING", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"];
-    const { data: order, error: orderError } = await supabase.from("orders").insert({
-      customer_id: customer.id,
-      customer_name: customer.name,
-      customer_phone: customer.phone,
-      delivery_note: [row.address, row.city, row.region, row.note].filter(Boolean).join(" · ") || null,
-      tracking_number: row.tracking_number || null,
-      order_date: validDate(row.date),
-      subtotal: total,
-      discount: 0,
-      extra_fee: 0,
-      total,
-      order_source: "MANUAL",
-      deposit_amount: deposit,
-      balance_amount: total - deposit,
-      payment_status: deposit >= total ? "paid" : deposit > 0 ? "partial" : "unpaid",
-      status: "pending",
-      delivery_status: allowedDelivery.includes(deliveryStatus) ? deliveryStatus : "PENDING",
-    }).select("id").single();
-    if (orderError || !order) throw orderError ?? new Error("Could not create sale");
-    const { error: itemError } = await supabase.from("order_items").insert({ order_id: order.id, product_id: product?.id ?? null, product_name: row.product_name.trim(), quantity, unit_price: unitPrice, line_total: total });
-    if (itemError) {
-      const { error: rollbackError } = await supabase.from("orders").delete().eq("id", order.id);
-      if (rollbackError) throw new Error(`Sale item save failed (${itemError.message}); order rollback also failed (${rollbackError.message}). Please inspect order ${order.id}.`);
-      throw itemError;
-    }
+    await insertParentWithChild({
+      entityLabel: "Sale",
+      createParent: async () => {
+        const { data: order, error: orderError } = await supabase.from("orders").insert({
+          customer_id: customer.id,
+          customer_name: customer.name,
+          customer_phone: customer.phone,
+          delivery_note: [row.address, row.city, row.region, row.note].filter(Boolean).join(" · ") || null,
+          tracking_number: row.tracking_number || null,
+          order_date: validDate(row.date),
+          subtotal: total,
+          discount: 0,
+          extra_fee: 0,
+          total,
+          order_source: "MANUAL",
+          deposit_amount: deposit,
+          balance_amount: total - deposit,
+          payment_status: deposit >= total ? "paid" : deposit > 0 ? "partial" : "unpaid",
+          status: "pending",
+          delivery_status: allowedDelivery.includes(deliveryStatus) ? deliveryStatus : "PENDING",
+        }).select("id").single();
+        if (orderError || !order) throw orderError ?? new Error("Could not create sale");
+        return order;
+      },
+      createChild: async (order) => {
+        const { error: itemError } = await supabase.from("order_items").insert({ order_id: order.id, product_id: product?.id ?? null, product_name: row.product_name.trim(), quantity, unit_price: unitPrice, line_total: total });
+        if (itemError) throw itemError;
+      },
+      rollbackParent: async (order) => {
+        const { error: rollbackError } = await supabase.from("orders").delete().eq("id", order.id);
+        if (rollbackError) throw rollbackError;
+      },
+    });
   }
 }
 
@@ -237,32 +245,38 @@ async function savePurchases(rows: ParsedRow[], products: { id: string; name: st
     const unitCost = Math.max(0, numberValue(row.unit_cost));
     const cargoStatus = (row.cargo_status || "ordered").toLowerCase();
     if (!["ordered", "in_transit", "arrived"].includes(cargoStatus)) throw new Error(`Invalid cargo status for ${row.product_name}`);
-    const { data: po, error: poError } = await supabase.from("purchase_orders").insert({
-      supplier_name: row.supplier_name.trim(),
-      status: cargoStatus === "arrived" ? "received" : "pending",
-      total: unitCost * quantity,
-      ordered_at: validDate(row.ordered_at),
-      received_at: cargoStatus === "arrived" ? validDate(row.ordered_at) : null,
-      note: row.note || null,
-      currency: "KS",
-    } as any).select("id").single();
-    if (poError || !po) throw poError ?? new Error("Could not create purchase record");
-    const { error: itemError } = await supabase.from("purchase_order_items").insert({
-      po_id: po.id,
-      product_id: product?.id ?? null,
-      product_name: row.product_name.trim(),
-      quantity,
-      unit_cost: unitCost,
-      line_total: unitCost * quantity,
-      tracking_code: row.tracking_code || null,
-      cargo_status,
-    } as any);
-    if (itemError) {
-      const { error: rollbackError } = await supabase.from("purchase_orders").delete().eq("id", po.id);
-      if (rollbackError) {
-        throw new Error(`Purchase item save failed (${itemError.message}); purchase order rollback also failed (${rollbackError.message}). Please inspect purchase order ${po.id}.`);
-      }
-      throw itemError;
-    }
+    await insertParentWithChild({
+      entityLabel: "Purchase order",
+      createParent: async () => {
+        const { data: po, error: poError } = await supabase.from("purchase_orders").insert({
+          supplier_name: row.supplier_name.trim(),
+          status: cargoStatus === "arrived" ? "received" : "pending",
+          total: unitCost * quantity,
+          ordered_at: validDate(row.ordered_at),
+          received_at: cargoStatus === "arrived" ? validDate(row.ordered_at) : null,
+          note: row.note || null,
+          currency: "KS",
+        } as any).select("id").single();
+        if (poError || !po) throw poError ?? new Error("Could not create purchase record");
+        return po;
+      },
+      createChild: async (po) => {
+        const { error: itemError } = await supabase.from("purchase_order_items").insert({
+          po_id: po.id,
+          product_id: product?.id ?? null,
+          product_name: row.product_name.trim(),
+          quantity,
+          unit_cost: unitCost,
+          line_total: unitCost * quantity,
+          tracking_code: row.tracking_code || null,
+          cargo_status,
+        } as any);
+        if (itemError) throw itemError;
+      },
+      rollbackParent: async (po) => {
+        const { error: rollbackError } = await supabase.from("purchase_orders").delete().eq("id", po.id);
+        if (rollbackError) throw rollbackError;
+      },
+    });
   }
 }
