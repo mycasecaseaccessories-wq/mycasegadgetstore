@@ -417,7 +417,6 @@ export interface FileRouteTypes {
     | '/ledger'
     | '/orders'
     | '/preorders'
-    | '/preorders'
     | '/payment-methods'
     | '/products'
     | '/purchase-orders'
