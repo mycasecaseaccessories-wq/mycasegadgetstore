@@ -64,13 +64,22 @@ function parseTable(text: string, kind: ImportKind): { rows: ParsedRow[]; error:
   if (lines.length < 2) return { rows: [], error: "Add a header row and at least one data row." };
   const delimiter = lines[0].includes("\t") ? "\t" : ",";
   const columns = splitDelimitedLine(lines[0], delimiter).map((v) => v.trim().toLowerCase());
-  const required = kind === "customers" ? ["name"] : kind === "sales" ? ["customer_name", "product_name", "unit_price"] : ["supplier_name", "product_name"];
+  const required = kind === "customers" ? ["name"] : kind === "sales" ? ["date", "customer_name", "product_name", "quantity", "unit_price"] : ["ordered_at", "supplier_name", "product_name", "quantity", "unit_cost"];
   const missing = required.filter((key) => !columns.includes(key));
   if (missing.length) return { rows: [], error: `Missing required columns: ${missing.join(", ")}` };
-  const rows = lines.slice(1).map((line) => {
-    const values = splitDelimitedLine(line, delimiter);
-    return Object.fromEntries(columns.map((column, index) => [column, values[index] ?? ""]));
-  });
+  if (new Set(columns).size !== columns.length) {
+    return { rows: [], error: "Duplicate column names found. Keep each header only once." };
+  }
+  const rows: ParsedRow[] = [];
+  for (let index = 1; index < lines.length; index += 1) {
+    const values = splitDelimitedLine(lines[index], delimiter);
+    if (values.length !== columns.length) {
+      return { rows: [], error: `Row ${index + 2} has ${values.length} columns; expected ${columns.length}. Check missing or extra tab/comma separators.` };
+    }
+    rows.push(Object.fromEntries(columns.map((column, valueIndex) => [column, values[valueIndex] ?? ""])));
+  }
+  const validationError = validateImportRows(rows, kind);
+  if (validationError) return { rows: [], error: validationError };
   return { rows, error: null };
 }
 
@@ -80,7 +89,56 @@ function numberValue(value: string | undefined, fallback = 0) {
 }
 
 function validDate(value: string | undefined) {
-  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : new Date().toISOString().slice(0, 10);
+  const date = value?.trim() ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Invalid or missing date: ${date || "(blank)"}. Use YYYY-MM-DD.`);
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new Error(`Invalid calendar date: ${date}`);
+  }
+  return date;
+}
+
+function validateImportRows(rows: ParsedRow[], kind: ImportKind): string | null {
+  const seenPhones = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    const rowNumber = index + 2;
+    if (kind === "customers") {
+      if (!row.name?.trim()) return `Row ${rowNumber}: customer name is required.`;
+      const phone = row.phone?.replace(/[\\s-]/g, "") ?? "";
+      if (phone && seenPhones.has(phone)) return `Row ${rowNumber}: duplicate phone number ${phone} appears more than once in this import.`;
+      if (phone) seenPhones.add(phone);
+      continue;
+    }
+
+    const dateField = kind === "sales" ? "date" : "ordered_at";
+    try {
+      validDate(row[dateField]);
+    } catch (error) {
+      return `Row ${rowNumber}: ${error instanceof Error ? error.message : "Invalid date"}`;
+    }
+
+    const quantity = Number(String(row.quantity ?? "").replace(/[, ]/g, ""));
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(quantity)) {
+      return `Row ${rowNumber}: quantity must be a positive whole number.`;
+    }
+
+    if (kind === "sales") {
+      const unitPrice = Number(String(row.unit_price ?? "").replace(/[, ]/g, ""));
+      const deposit = row.deposit?.trim() ? Number(String(row.deposit).replace(/[, ]/g, "")) : 0;
+      if (!row.customer_name?.trim() || !row.product_name?.trim()) return `Row ${rowNumber}: customer and product names are required.`;
+      if (!Number.isFinite(unitPrice) || unitPrice <= 0) return `Row ${rowNumber}: sale unit price must be greater than 0.`;
+      if (!Number.isFinite(deposit) || deposit < 0 || deposit > unitPrice * quantity) return `Row ${rowNumber}: deposit must be between 0 and the sale total.`;
+      const status = (row.delivery_status || "PENDING").toUpperCase();
+      if (!["PENDING", "PREPARING", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"].includes(status)) return `Row ${rowNumber}: unsupported delivery status ${status}.`;
+    } else {
+      const unitCost = Number(String(row.unit_cost ?? "").replace(/[, ]/g, ""));
+      if (!row.supplier_name?.trim() || !row.product_name?.trim()) return `Row ${rowNumber}: supplier and product names are required.`;
+      if (!Number.isFinite(unitCost) || unitCost <= 0) return `Row ${rowNumber}: purchase unit cost must be greater than 0.`;
+      const status = (row.cargo_status || "ordered").toLowerCase();
+      if (!["ordered", "in_transit", "arrived"].includes(status)) return `Row ${rowNumber}: unsupported cargo status ${status}.`;
+    }
+  }
+  return null;
 }
 
 function ImportsPage() {
@@ -198,11 +256,17 @@ async function saveSales(rows: ParsedRow[], products: { id: string; name: string
     }).select("id").single();
     if (orderError || !order) throw orderError ?? new Error("Could not create sale");
     const { error: itemError } = await supabase.from("order_items").insert({ order_id: order.id, product_id: product?.id ?? null, product_name: row.product_name.trim(), quantity, unit_price: unitPrice, line_total: total });
-    if (itemError) throw itemError;
+    if (itemError) {
+      const { error: rollbackError } = await supabase.from("orders").delete().eq("id", order.id);
+      if (rollbackError) throw new Error(`Sale item save failed (${itemError.message}); order rollback also failed (${rollbackError.message}). Please inspect order ${order.id}.`);
+      throw itemError;
+    }
   }
 }
 
 async function savePurchases(rows: ParsedRow[], products: { id: string; name: string }[]) {
+  const validationError = validateImportRows(rows, "purchases");
+  if (validationError) throw new Error(validationError);
   for (const row of rows) {
     if (!row.supplier_name?.trim() || !row.product_name?.trim()) continue;
     const product = products.find((item) => item.name.trim().toLowerCase() === row.product_name.trim().toLowerCase());
