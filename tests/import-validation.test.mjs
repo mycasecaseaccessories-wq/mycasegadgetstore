@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.mjs";
+import { parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.js";
 
 test("parses tab-separated values and preserves blank optional fields", () => {
   const result = parseTable("name\\tphone\\taddress\\nAye\\t09123\\tYangon", "customers");
