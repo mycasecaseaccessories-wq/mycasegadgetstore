@@ -56,8 +56,8 @@ function deliveredDate(order: Row, fulfillments: Row[]) {
   const dates = fulfillments.map((f) => f.delivered_at).filter(Boolean).sort();
   return dates[0] ?? order.updated_at ?? order.created_at;
 }
-function keyFor(productId: string | null | undefined, name: string) {
-  return productId || name.trim().toLowerCase();
+function keyFor(productId: string | null | undefined, name: string, variantId?: string | null) {
+  return variantId || productId || name.trim().toLowerCase();
 }
 async function fetchAll(build: (from: number, to: number) => any) {
   const rows: Row[] = [];
@@ -87,8 +87,8 @@ function ReportsPage() {
     queryFn: async () => {
       const [orders, items, purchases, expenses] = await Promise.all([
         fetchAll((from, to) => supabase.from("orders").select("id, order_no, total, status, payment_status, deposit_amount, deposit_paid, balance_amount, delivery_status, order_source, created_at, updated_at").order("created_at", { ascending: true }).range(from, to)),
-        fetchAll((from, to) => (supabase.from("order_items" as any) as any).select("id, order_id, product_id, product_name, quantity, unit_price, line_total, fulfillment_type, created_at, order:orders(id, order_no, status, delivery_status, order_source, created_at, updated_at), fulfillments:preorder_fulfillments(status, delivered_at)").order("created_at", { ascending: true }).range(from, to)),
-        fetchAll((from, to) => (supabase.from("purchase_orders" as any) as any).select("id, po_no, supplier_name, status, total, ordered_at, received_at, items:purchase_order_items(id, product_id, product_name, variant, quantity, unit_cost, line_total, cargo_status)").order("ordered_at", { ascending: true }).range(from, to)),
+        fetchAll((from, to) => (supabase.from("order_items" as any) as any).select("id, order_id, product_id, product_name, variant_id, quantity, unit_price, line_total, fulfillment_type, created_at, order:orders(id, order_no, status, delivery_status, order_source, created_at, updated_at), fulfillments:preorder_fulfillments(status, delivered_at)").order("created_at", { ascending: true }).range(from, to)),
+        fetchAll((from, to) => (supabase.from("purchase_orders" as any) as any).select("id, po_no, supplier_name, status, total, ordered_at, received_at, items:purchase_order_items(id, product_id, product_name, variant, quantity, unit_cost, line_total, cargo_status, variant_id)").order("ordered_at", { ascending: true }).range(from, to)),
         fetchAll((from, to) => supabase.from("expenses").select("id, amount, category, spent_at").order("spent_at", { ascending: true }).range(from, to)),
       ]);
       return { orders, items, purchases, expenses };
@@ -112,7 +112,7 @@ function ReportsPage() {
       const poReceived = po.status === "received" || !!po.received_at;
       for (const item of po.items ?? []) {
         if (!poReceived && item.cargo_status !== "arrived") continue;
-        const key = keyFor(item.product_id, item.product_name);
+        const key = keyFor(item.product_id, item.product_name, item.variant_id);
         const qty = Number(item.quantity ?? 0);
         const unitCost = Number(item.unit_cost ?? 0);
         if (qty <= 0 || unitCost < 0) continue;
@@ -124,14 +124,14 @@ function ReportsPage() {
     }
 
     const productMap = new Map<string, Row>();
-    const ensureProduct = (productId: string | null, name: string) => {
-      const key = keyFor(productId, name);
+    const ensureProduct = (productId: string | null, name: string, variantId?: string | null) => {
+      const key = keyFor(productId, name, variantId);
       const existing = productMap.get(key) ?? { key, productId, name, soldQty: 0, sales: 0, boughtQty: 0, purchases: 0, deliveredQty: 0, deliveredSales: 0, cogs: 0, profit: 0, missingCostQty: 0 };
       productMap.set(key, existing);
       return existing;
     };
     for (const item of salesItems) {
-      const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
+      const product = ensureProduct(item.product_id, item.product_name || "Unknown product", item.variant_id);
       product.soldQty += Number(item.quantity ?? 0);
       product.sales += Number(item.line_total ?? 0);
     }
@@ -157,7 +157,7 @@ function ReportsPage() {
       const revenue = Number(item.line_total ?? 0);
       const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
       const deliveredOn = deliveredDate(order, fulfillments);
-      const history = (costHistory.get(keyFor(item.product_id, item.product_name || "Unknown product")) ?? [])
+      const history = (costHistory.get(keyFor(item.product_id, item.product_name || "Unknown product", item.variant_id)) ?? [])
         .filter((line) => line.receivedAt && line.receivedAt.slice(0, 10) <= deliveredOn.slice(0, 10));
       const costQty = history.reduce((sum, line) => sum + line.qty, 0);
       const costTotal = history.reduce((sum, line) => sum + line.qty * line.unitCost, 0);
