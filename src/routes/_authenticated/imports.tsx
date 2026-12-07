@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { parseTable, validDate, validateImportRows, type ParsedRow } from "@/lib/import-validation";
+import { parseTable, validDate, validateImportRows } from "@/lib/import-validation";
 
 export const Route = createFileRoute("/_authenticated/imports")({
   component: () => (
