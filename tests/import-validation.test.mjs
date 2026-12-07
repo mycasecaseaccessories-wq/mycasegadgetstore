@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { insertParentWithChild, parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.js";
+import { getUnknownProducts, insertParentWithChild, parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.js";
 
 test("parses tab-separated values and preserves blank optional fields", () => {
   const result = parseTable("name\tphone\taddress\nAye\t09123\tYangon", "customers");
@@ -90,4 +90,10 @@ test("reports parent rollback failures with the affected record id", async () =>
     }),
     /Purchase order item save failed .*rollback also failed .*po-9/,
   );
+});
+
+test("rejects unknown products case-insensitively without duplicating names", () => {
+  const rows = [{ product_name: "Case A" }, { product_name: "case a" }, { product_name: "Case B" }];
+  const products = [{ id: "p1", name: "CASE A" }];
+  assert.deepEqual(getUnknownProducts(rows, products), ["Case B"]);
 });
