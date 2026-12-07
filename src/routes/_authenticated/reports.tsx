@@ -107,19 +107,19 @@ function ReportsPage() {
     const purchases = allPurchases.filter((po) => inRange(po.ordered_at, range.from, range.to));
     const expenses = allExpenses.filter((e) => inRange(e.spent_at, range.from, range.to));
 
-    const avgCost = new Map<string, { qty: number; cost: number }>();
+    const costHistory = new Map<string, { qty: number; unitCost: number; receivedAt: string }[]>();
     for (const po of allPurchases) {
       const poReceived = po.status === "received" || !!po.received_at;
       for (const item of po.items ?? []) {
         if (!poReceived && item.cargo_status !== "arrived") continue;
         const key = keyFor(item.product_id, item.product_name);
         const qty = Number(item.quantity ?? 0);
-        const cost = Number(item.unit_cost ?? 0);
-        if (qty <= 0 || cost < 0) continue;
-        const current = avgCost.get(key) ?? { qty: 0, cost: 0 };
-        current.qty += qty;
-        current.cost += qty * cost;
-        avgCost.set(key, current);
+        const unitCost = Number(item.unit_cost ?? 0);
+        if (qty <= 0 || unitCost < 0) continue;
+        const receivedAt = String(po.received_at ?? item.created_at ?? po.ordered_at ?? "");
+        const history = costHistory.get(key) ?? [];
+        history.push({ qty, unitCost, receivedAt });
+        costHistory.set(key, history);
       }
     }
 
@@ -156,13 +156,18 @@ function ReportsPage() {
       const qty = Number(item.quantity ?? 0);
       const revenue = Number(item.line_total ?? 0);
       const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
-      const costRow = avgCost.get(keyFor(item.product_id, item.product_name || "Unknown product"));
+      const deliveredOn = deliveredDate(order, fulfillments);
+      const history = (costHistory.get(keyFor(item.product_id, item.product_name || "Unknown product")) ?? [])
+        .filter((line) => line.receivedAt && line.receivedAt.slice(0, 10) <= deliveredOn.slice(0, 10));
+      const costQty = history.reduce((sum, line) => sum + line.qty, 0);
+      const costTotal = history.reduce((sum, line) => sum + line.qty * line.unitCost, 0);
+      const unitCostAtDelivery = costQty > 0 ? costTotal / costQty : null;
+      const cogs = unitCostAtDelivery === null ? null : unitCostAtDelivery * qty;
       deliveredQty += qty;
       product.deliveredQty += qty;
       product.deliveredSales += revenue;
       deliveredRevenue += revenue;
-      if (costRow && costRow.qty > 0) {
-        const cogs = (costRow.cost / costRow.qty) * qty;
+      if (cogs !== null) {
         knownCogs += cogs;
         product.cogs += cogs;
         product.profit += revenue - cogs;
@@ -170,7 +175,7 @@ function ReportsPage() {
         missingCostQty += qty;
         product.missingCostQty += qty;
       }
-      completedRows.push({ name: item.product_name, quantity: qty, revenue, cost: costRow && costRow.qty > 0 ? (costRow.cost / costRow.qty) * qty : null, date: deliveredDate(order, fulfillments), orderNo: order.order_no, fulfillmentType: item.fulfillment_type ?? "IN_STOCK" });
+      completedRows.push({ name: item.product_name, quantity: qty, revenue, cost: cogs, date: deliveredOn, orderNo: order.order_no, fulfillmentType: item.fulfillment_type ?? "IN_STOCK" });
     }
     const salesTotal = orders.reduce((sum, o) => sum + Number(o.total ?? 0), 0);
     const purchaseTotal = purchases.reduce((sum, po) => sum + Number(po.total ?? 0), 0);
