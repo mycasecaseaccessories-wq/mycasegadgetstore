@@ -19,7 +19,7 @@ test("supports quoted CSV commas and escaped quotes", () => {
 
 test("rejects duplicate headers and malformed column counts", () => {
   assert.match(parseTable("name,name\nAye,Mg", "customers").error, /Duplicate column/);
-  assert.match(parseTable("name,phone\nAye", "customers").error, /expected 2 columns/);
+  assert.match(parseTable("name,phone\nAye", "customers").error, /has 1 columns; expected 2/);
 });
 
 test("rejects unclosed quotes and text after a closing quote", () => {
