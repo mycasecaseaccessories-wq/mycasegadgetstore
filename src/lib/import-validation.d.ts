@@ -4,3 +4,10 @@ export function splitDelimitedLine(line: string, delimiter: string): string[];
 export function validDate(value: string | undefined): string;
 export function validateImportRows(rows: ParsedRow[], kind: ImportKind, rowNumbers?: number[]): string | null;
 export function parseTable(text: string, kind: ImportKind): { rows: ParsedRow[]; error: string | null };
+
+export function insertParentWithChild<T extends { id?: string }> (args: {
+  createParent: () => Promise<T>;
+  createChild: (parent: T) => Promise<void>;
+  rollbackParent: (parent: T) => Promise<void>;
+  entityLabel: string;
+}): Promise<T>;
