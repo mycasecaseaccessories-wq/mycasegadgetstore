@@ -179,7 +179,7 @@ function ReportsPage() {
     }
     const salesTotal = orders.reduce((sum, o) => sum + Number(o.total ?? 0), 0);
     const purchaseTotal = purchases.reduce((sum, po) => sum + Number(po.total ?? 0), 0);
-    const collected = orders.reduce((sum, o) => sum + Number(o.deposit_amount ?? 0), 0);
+    const collected = orders.reduce((sum, o) => sum + Number(o.deposit_paid ?? o.deposit_amount ?? 0), 0);
     const receivable = orders.reduce((sum, o) => sum + Number(o.balance_amount ?? 0), 0);
     const expenseTotal = expenses.reduce((sum, e) => sum + Number(e.amount ?? 0), 0);
     const grossProfit = deliveredRevenue - knownCogs;
