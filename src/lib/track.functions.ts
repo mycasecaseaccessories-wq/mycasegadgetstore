@@ -8,7 +8,7 @@ export const trackOrders = createServerFn({ method: "POST" })
     z
       .object({
         phone: z.string().trim().min(7).max(32),
-        orderNo: z.string().trim().min(1).max(20).regex(/^[0-9]+$/, "Enter a valid order number"),
+        orderNo: z.string().trim().min(1).max(20).regex(/^[0-9]+$/, "Enter a valid order number").refine(value => Number.isSafeInteger(Number(value)) && Number(value) > 0, "Enter a valid order number"),
       })
       .parse(input),
   )
