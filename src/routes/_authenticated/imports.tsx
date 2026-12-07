@@ -39,46 +39,71 @@ function splitDelimitedLine(line: string, delimiter: string): string[] {
   const values: string[] = [];
   let value = "";
   let quoted = false;
+  let quoteClosed = false;
   for (let i = 0; i < line.length; i += 1) {
     const char = line[i];
     if (char === '"') {
       if (quoted && line[i + 1] === '"') {
         value += '"';
         i += 1;
+      } else if (quoted) {
+        quoted = false;
+        quoteClosed = true;
+      } else if (!quoteClosed && value.trim() === "") {
+        value = "";
+        quoted = true;
       } else {
-        quoted = !quoted;
+        throw new Error("Unexpected quote in an unquoted field.");
       }
     } else if (char === delimiter && !quoted) {
       values.push(value.trim());
       value = "";
-    } else {
+      quoteClosed = false;
+    } else if (quoteClosed && !/\s/.test(char)) {
+      throw new Error("Unexpected characters after a closing quote.");
+    } else if (!quoteClosed) {
       value += char;
     }
   }
+  if (quoted) throw new Error("Unclosed quoted field. Check the quotation marks.");
   values.push(value.trim());
   return values;
 }
 
 function parseTable(text: string, kind: ImportKind): { rows: ParsedRow[]; error: string | null } {
-  const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line, index) => ({ line, lineNumber: index + 1 })).filter(({ line }) => line.trim().length > 0);
   if (lines.length < 2) return { rows: [], error: "Add a header row and at least one data row." };
-  const delimiter = lines[0].includes("\t") ? "\t" : ",";
-  const columns = splitDelimitedLine(lines[0], delimiter).map((v) => v.trim().toLowerCase());
+  const delimiter = lines[0].line.includes("\t") ? "\t" : ",";
+  let columns: string[];
+  try {
+    columns = splitDelimitedLine(lines[0].line, delimiter).map((v) => v.trim().toLowerCase());
+  } catch (error) {
+    return { rows: [], error: `Header row: ${error instanceof Error ? error.message : "Invalid quoted field."}` };
+  }
   const required = kind === "customers" ? ["name"] : kind === "sales" ? ["date", "customer_name", "product_name", "quantity", "unit_price"] : ["ordered_at", "supplier_name", "product_name", "quantity", "unit_cost"];
   const missing = required.filter((key) => !columns.includes(key));
   if (missing.length) return { rows: [], error: `Missing required columns: ${missing.join(", ")}` };
+  if (columns.some((column) => !column)) return { rows: [], error: "Blank column header found. Give every column a name." };
   if (new Set(columns).size !== columns.length) {
     return { rows: [], error: "Duplicate column names found. Keep each header only once." };
   }
   const rows: ParsedRow[] = [];
+  const rowNumbers: number[] = [];
   for (let index = 1; index < lines.length; index += 1) {
-    const values = splitDelimitedLine(lines[index], delimiter);
+    const { line, lineNumber } = lines[index];
+    let values: string[];
+    try {
+      values = splitDelimitedLine(line, delimiter);
+    } catch (error) {
+      return { rows: [], error: `Row ${lineNumber}: ${error instanceof Error ? error.message : "Invalid quoted field."}` };
+    }
     if (values.length !== columns.length) {
-      return { rows: [], error: `Row ${index + 2} has ${values.length} columns; expected ${columns.length}. Check missing or extra tab/comma separators.` };
+      return { rows: [], error: `Row ${lineNumber} has ${values.length} columns; expected ${columns.length}. Check missing or extra tab/comma separators.` };
     }
     rows.push(Object.fromEntries(columns.map((column, valueIndex) => [column, values[valueIndex] ?? ""])));
+    rowNumbers.push(lineNumber);
   }
-  const validationError = validateImportRows(rows, kind);
+  const validationError = validateImportRows(rows, kind, rowNumbers);
   if (validationError) return { rows: [], error: validationError };
   return { rows, error: null };
 }
@@ -98,10 +123,10 @@ function validDate(value: string | undefined) {
   return date;
 }
 
-function validateImportRows(rows: ParsedRow[], kind: ImportKind): string | null {
+function validateImportRows(rows: ParsedRow[], kind: ImportKind, rowNumbers: number[] = []): string | null {
   const seenPhones = new Set<string>();
   for (const [index, row] of rows.entries()) {
-    const rowNumber = index + 2;
+    const rowNumber = rowNumbers[index] ?? index + 2;
     if (kind === "customers") {
       if (!row.name?.trim()) return `Row ${rowNumber}: customer name is required.`;
       const phone = row.phone?.replace(/[\s-]/g, "") ?? "";
@@ -191,7 +216,7 @@ function ImportsPage() {
         <CardContent className="space-y-4">
           <div className="max-w-sm space-y-1.5"><Label>Record type</Label><Select value={kind} onValueChange={(value) => changeKind(value as ImportKind)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="customers">Customers</SelectItem><SelectItem value="sales">Manual sales</SelectItem><SelectItem value="purchases">Purchase records</SelectItem></SelectContent></Select></div>
           <div className="space-y-1.5"><div className="flex items-center justify-between"><Label>Paste TSV or CSV</Label><Button size="sm" variant="ghost" onClick={() => setText(templates[kind])}><FileUp className="mr-2 h-4 w-4" />Use template</Button></div><Textarea className="min-h-[240px] font-mono text-xs" value={text} onChange={(event) => setText(event.target.value)} spellCheck={false} /></div>
-          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">Required: {kind === "customers" ? "name" : kind === "sales" ? "customer_name, product_name, unit_price" : "supplier_name, product_name"}. Purchase cargo_status: ordered / in_transit / arrived.</p><div className="flex gap-2"><Button variant="outline" onClick={() => setText("")}><Trash2 className="mr-2 h-4 w-4" />Clear</Button><Button onClick={save} disabled={saving || Boolean(parsed.error) || !parsed.rows.length}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save {parsed.rows.length || 0} rows</Button></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">Required: {kind === "customers" ? "name" : kind === "sales" ? "date, customer_name, product_name, quantity, unit_price" : "ordered_at, supplier_name, product_name, quantity, unit_cost"}. Purchase cargo_status: ordered / in_transit / arrived.</p><div className="flex gap-2"><Button variant="outline" onClick={() => setText("")}><Trash2 className="mr-2 h-4 w-4" />Clear</Button><Button onClick={save} disabled={saving || Boolean(parsed.error) || !parsed.rows.length}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save {parsed.rows.length || 0} rows</Button></div></div>
         </CardContent>
       </Card>
       <Card>
@@ -203,6 +228,8 @@ function ImportsPage() {
 }
 
 async function saveCustomers(rows: ParsedRow[]) {
+  const validationError = validateImportRows(rows, "customers");
+  if (validationError) throw new Error(validationError);
   const values = rows.map((row) => ({ name: row.name?.trim(), phone: row.phone || null, phone_2: row.phone_2 || null, address: row.address || null, city: row.city || null, region: row.region || null, note: row.note || null })).filter((row) => row.name);
   if (!values.length) throw new Error("No customer names found");
   const { error } = await supabase.from("customers").insert(values);
@@ -210,6 +237,8 @@ async function saveCustomers(rows: ParsedRow[]) {
 }
 
 async function saveSales(rows: ParsedRow[], products: { id: string; name: string }[]) {
+  const validationError = validateImportRows(rows, "sales");
+  if (validationError) throw new Error(validationError);
   for (const row of rows) {
     if (!row.customer_name?.trim() || !row.product_name?.trim()) continue;
     const phone = row.phone?.trim() || null;
