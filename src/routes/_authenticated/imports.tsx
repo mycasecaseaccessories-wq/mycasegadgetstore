@@ -239,6 +239,9 @@ async function saveCustomers(rows: ParsedRow[]) {
 async function saveSales(rows: ParsedRow[], products: { id: string; name: string }[]) {
   const validationError = validateImportRows(rows, "sales");
   if (validationError) throw new Error(validationError);
+  const productNames = new Set(products.map((product) => product.name.trim().toLowerCase()));
+  const missingProducts = [...new Set(rows.map((row) => row.product_name?.trim()).filter((name): name is string => Boolean(name) && !productNames.has(name.toLowerCase())))];
+  if (missingProducts.length) throw new Error(`Unknown product(s): ${missingProducts.join(", ")}. Match each product name to an existing product before importing.`);
   for (const row of rows) {
     if (!row.customer_name?.trim() || !row.product_name?.trim()) continue;
     const phone = row.phone?.trim() || null;
@@ -296,6 +299,9 @@ async function saveSales(rows: ParsedRow[], products: { id: string; name: string
 async function savePurchases(rows: ParsedRow[], products: { id: string; name: string }[]) {
   const validationError = validateImportRows(rows, "purchases");
   if (validationError) throw new Error(validationError);
+  const productNames = new Set(products.map((product) => product.name.trim().toLowerCase()));
+  const missingProducts = [...new Set(rows.map((row) => row.product_name?.trim()).filter((name): name is string => Boolean(name) && !productNames.has(name.toLowerCase())))];
+  if (missingProducts.length) throw new Error(`Unknown product(s): ${missingProducts.join(", ")}. Match each product name to an existing product before importing.`);
   for (const row of rows) {
     if (!row.supplier_name?.trim() || !row.product_name?.trim()) continue;
     const product = products.find((item) => item.name.trim().toLowerCase() === row.product_name.trim().toLowerCase());
