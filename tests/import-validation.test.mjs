@@ -46,22 +46,22 @@ test("rejects duplicate customer phones within the import batch", () => {
 });
 
 test("requires all mandatory columns for sales and purchases", () => {
-  assert.match(parseTable("date,product_name\\n2026-12-08,Case", "sales").error, /Missing required columns: customer_name, quantity, unit_price/);
-  assert.match(parseTable("ordered_at,supplier_name\\n2026-12-08,Supplier", "purchases").error, /Missing required columns: product_name, quantity, unit_cost/);
+  assert.match(parseTable("date,product_name\n2026-12-08,Case", "sales").error, /Missing required columns: customer_name, quantity, unit_price/);
+  assert.match(parseTable("ordered_at,supplier_name\n2026-12-08,Supplier", "purchases").error, /Missing required columns: product_name, quantity, unit_cost/);
 });
 
 test("rejects fractional or zero quantities and deposits above the order total", () => {
-  const fractional = parseTable("date,customer_name,product_name,quantity,unit_price\\n2026-12-08,Aye,Case,1.5,100", "sales");
+  const fractional = parseTable("date,customer_name,product_name,quantity,unit_price\n2026-12-08,Aye,Case,1.5,100", "sales");
   assert.match(fractional.error, /quantity must be a positive whole number/);
-  const zero = parseTable("ordered_at,supplier_name,product_name,quantity,unit_cost\\n2026-12-08,Supplier,Case,0,100", "purchases");
+  const zero = parseTable("ordered_at,supplier_name,product_name,quantity,unit_cost\n2026-12-08,Supplier,Case,0,100", "purchases");
   assert.match(zero.error, /quantity must be a positive whole number/);
-  const excessDeposit = parseTable("date,customer_name,product_name,quantity,unit_price,deposit\\n2026-12-08,Aye,Case,1,100,101", "sales");
+  const excessDeposit = parseTable("date,customer_name,product_name,quantity,unit_price,deposit\n2026-12-08,Aye,Case,1,100,101", "sales");
   assert.match(excessDeposit.error, /deposit must be between 0 and the sale total/);
 });
 
 test("rejects unsupported delivery and cargo states", () => {
-  const sale = parseTable("date,customer_name,product_name,quantity,unit_price,delivery_status\\n2026-12-08,Aye,Case,1,100,LOST", "sales");
+  const sale = parseTable("date,customer_name,product_name,quantity,unit_price,delivery_status\n2026-12-08,Aye,Case,1,100,LOST", "sales");
   assert.match(sale.error, /unsupported delivery status LOST/);
-  const purchase = parseTable("ordered_at,supplier_name,product_name,quantity,unit_cost,cargo_status\\n2026-12-08,Supplier,Case,1,100,DELIVERED", "purchases");
+  const purchase = parseTable("ordered_at,supplier_name,product_name,quantity,unit_cost,cargo_status\n2026-12-08,Supplier,Case,1,100,DELIVERED", "purchases");
   assert.match(purchase.error, /unsupported cargo status delivered/);
 });
