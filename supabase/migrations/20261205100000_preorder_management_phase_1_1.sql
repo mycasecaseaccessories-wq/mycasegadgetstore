@@ -18,6 +18,26 @@ CREATE TABLE IF NOT EXISTS public.order_payment_transactions (
 CREATE INDEX IF NOT EXISTS idx_order_payment_transactions_order
   ON public.order_payment_transactions(order_id, created_at DESC);
 
+
+-- Preserve the legacy aggregate deposit balance as an opening ledger entry.
+INSERT INTO public.order_payment_transactions (
+  order_id, payment_kind, amount, note
+)
+SELECT
+  o.id, 'deposit', o.deposit_paid,
+  'Opening balance migrated from the existing order deposit_paid field'
+FROM public.orders o
+WHERE o.deposit_paid > 0
+  AND EXISTS (
+    SELECT 1 FROM public.order_items oi
+    WHERE oi.order_id = o.id AND oi.fulfillment_type = 'PREORDER'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM public.order_payment_transactions tx
+    WHERE tx.order_id = o.id
+  );
+
+
 CREATE TABLE IF NOT EXISTS public.preorder_fulfillments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_item_id uuid NOT NULL UNIQUE REFERENCES public.order_items(id) ON DELETE CASCADE,
@@ -277,6 +297,7 @@ BEGIN
     payment_status = CASE
       WHEN v_net_paid >= total THEN 'paid'
       WHEN v_net_paid > 0 THEN 'partial'
+      WHEN p_payment_kind = 'refund' THEN 'refunded'
       ELSE 'unpaid'
     END,
     deposit_status = CASE
