@@ -104,7 +104,7 @@ function validateImportRows(rows: ParsedRow[], kind: ImportKind): string | null 
     const rowNumber = index + 2;
     if (kind === "customers") {
       if (!row.name?.trim()) return `Row ${rowNumber}: customer name is required.`;
-      const phone = row.phone?.replace(/[\\s-]/g, "") ?? "";
+      const phone = row.phone?.replace(/[\s-]/g, "") ?? "";
       if (phone && seenPhones.has(phone)) return `Row ${rowNumber}: duplicate phone number ${phone} appears more than once in this import.`;
       if (phone) seenPhones.add(phone);
       continue;
