@@ -201,7 +201,7 @@ CREATE OR REPLACE FUNCTION public.record_preorder_payment(
 )
 RETURNS uuid
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path TO public, private
 AS $function$
 DECLARE
