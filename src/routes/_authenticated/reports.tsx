@@ -35,9 +35,22 @@ function bounds(period: Period, date: string, month: string, year: string) {
   }
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 }
+function reportDate(value: string) {
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return value;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Yangon",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
+}
 function inRange(value: string | null | undefined, from: string, to: string) {
   if (!value) return false;
-  const day = value.slice(0, 10);
+  const day = reportDate(value);
   return day >= from && day <= to;
 }
 function orderOf(row: Row): Row {
@@ -54,7 +67,7 @@ function isDelivered(order: Row, fulfillments: Row[]) {
 }
 function deliveredDate(order: Row, fulfillments: Row[]) {
   const dates = fulfillments.map((f) => f.delivered_at).filter(Boolean).sort();
-  return dates[0] ?? order.updated_at ?? order.created_at;
+  return reportDate(dates[0] ?? order.updated_at ?? order.created_at);
 }
 function keyFor(productId: string | null | undefined, name: string, variantId?: string | null) {
   return variantId || productId || name.trim().toLowerCase();
@@ -188,7 +201,7 @@ function ReportsPage() {
     const netProfit = grossProfit - expenseTotal;
 
     const buckets = new Map<string, { label: string; sales: number; purchases: number; deliveredProfit: number }>();
-    const bucketKey = (date: string) => period === "year" ? date.slice(0, 7) : date.slice(0, 10);
+    const bucketKey = (date: string) => period === "year" ? reportDate(date).slice(0, 7) : reportDate(date);
     for (const order of orders) {
       const key = bucketKey(order.created_at);
       const b = buckets.get(key) ?? { label: key, sales: 0, purchases: 0, deliveredProfit: 0 };
