@@ -22,6 +22,7 @@ const titles: Record<string, string> = {
   "/bulk-variants": "Bulk Variants",
   "/calculator": "Product Calculator",
   "/orders": "Orders",
+  "/preorders": "Preorder Management",
   "/sales": "Manual Sales",
   "/vouchers": "Vouchers",
   "/customers": "Customers",

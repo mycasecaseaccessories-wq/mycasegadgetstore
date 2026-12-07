@@ -50,7 +50,7 @@ function TrackPage() {
     enabled: !!submitted,
     queryFn: async () => {
       const res = await trackFn({
-        data: { phone: submitted!.phone.trim(), orderNo: submitted!.orderNo || null },
+        data: { phone: submitted!.phone.trim(), orderNo: submitted!.orderNo.trim() },
       });
       return res.orders;
     },
@@ -77,14 +77,14 @@ function TrackPage() {
                 onChange={(e) => setPhone(e.target.value)}
               />
               <Input
-                placeholder="Order # (optional)"
+                placeholder="Order # *"
                 value={orderNo}
                 onChange={(e) => setOrderNo(e.target.value)}
               />
             </div>
             <Button
-              onClick={() => phone.trim() && setSubmitted({ phone, orderNo })}
-              disabled={!phone.trim()}
+              onClick={() => phone.trim() && orderNo.trim() && setSubmitted({ phone, orderNo })}
+              disabled={!phone.trim() || !orderNo.trim()}
               className="w-full sm:w-auto"
             >
               <Search className="mr-2 h-4 w-4" />
@@ -116,7 +116,7 @@ function TrackPage() {
                           {statusBadge(o.status)}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {formatDate(o.created_at)} · {o.customer_name}
+                          {formatDate(o.created_at)}
                         </p>
                       </div>
                       <div className="text-right">
@@ -127,7 +127,7 @@ function TrackPage() {
                       </div>
                     </div>
                     <div className="mt-3 space-y-1 border-t pt-3 text-sm">
-                      {(o.items ?? []).map((it: any) => (
+                      {(o.items ?? []).map((it: any) => { const fulfillment = it.fulfillment?.[0] ?? it.fulfillment ?? null; return (
                         <div key={it.id} className="flex justify-between">
                           <span className="flex flex-col gap-1">
                             <span>{it.product_name} ×{it.quantity}</span>
@@ -147,20 +147,32 @@ function TrackPage() {
                                   ETA: {it.estimated_arrival}
                                 </span>
                               )}
+                              {it.fulfillment_type === "PREORDER" && fulfillment && (
+                                <span className="flex flex-wrap items-center gap-1 text-[11px]">
+                                  <Badge variant="outline">{fulfillment.status}</Badge>
+                                  {fulfillment.shipping_provider && <span>{fulfillment.shipping_provider}</span>}
+                                  {fulfillment.tracking_number && <span>Tracking: {fulfillment.tracking_number}</span>}
+                                </span>
+                              )}
                               {it.fulfillment_type === "PREORDER" && Number(it.deposit_required ?? 0) > 0 && (
                                 <span className="text-[11px] text-muted-foreground">
                                   Deposit: {formatKS(Number(it.deposit_required))}
                                 </span>
                               )}
+                              {(it.shortage_resolutions ?? []).map((issue: any) => (
+                                <span key={issue.id} className="flex flex-wrap items-center gap-1 text-[11px]">
+                                  <Badge variant="outline">Supplier shortage · {issue.shortage_quantity} item(s)</Badge>
+                                  {issue.resolution_type === "refund" && <span>Refund: {formatKS(Number(issue.refund_amount ?? 0))} · {issue.status}</span>}
+                                  {issue.resolution_type === "alternative" && <span>Alternative: {issue.alternative_product_name}{issue.alternative_variant ? ` · ${issue.alternative_variant}` : ""} · {issue.status}</span>}
+                                  {issue.customer_note && <span>{issue.customer_note}</span>}
+                                </span>
+                              ))}
                             </span>
                           </span>
                           <span>{formatKS(Number(it.line_total))}</span>
                         </div>
-                      ))}
+                      ); })}
                     </div>
-                    {o.delivery_note && (
-                      <p className="mt-2 text-xs text-muted-foreground">📍 {o.delivery_note}</p>
-                    )}
                   </CardContent>
                 </Card>
               ))}

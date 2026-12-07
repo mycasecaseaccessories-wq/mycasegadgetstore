@@ -228,7 +228,7 @@ async function savePurchases(rows: ParsedRow[], products: { id: string; name: st
       unit_cost: unitCost,
       line_total: unitCost * quantity,
       tracking_code: row.tracking_code || null,
-      cargo_status,
+      cargo_status: cargoStatus,
     } as any);
     if (itemError) {
       await supabase.from("purchase_orders").delete().eq("id", po.id);
