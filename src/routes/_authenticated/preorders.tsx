@@ -149,15 +149,21 @@ function PreordersPage() {
     }
   };
 
+  const recordShortageRefund = (row: Row, caseItem: Row) => {
+    setPaymentItem(row);
+    setPaymentKind("refund");
+    setPaymentAmount(String(caseItem.refund_amount ?? 0));
+    setPaymentMethod("none");
+    setPaymentReference(`shortage:${caseItem.id}`);
+    setPaymentNote(`Supplier shortage refund for case ${caseItem.id}`);
+  };
+
   const updateShortageStatus = async (row: Row, caseItem: Row, status: string) => {
     if (status === "refunded") {
       const refundTotal = (row.order?.payment_transactions ?? [])
-        .filter((tx: Row) => tx.payment_kind === "refund")
+        .filter((tx: Row) => tx.payment_kind === "refund" && tx.reference === `shortage:${caseItem.id}`)
         .reduce((sum: number, tx: Row) => sum + Number(tx.amount), 0);
-      const alreadyClosedRefunds = (row.shortage_resolutions ?? [])
-        .filter((item: Row) => item.status === "refunded")
-        .reduce((sum: number, item: Row) => sum + Number(item.refund_amount ?? 0), 0);
-      if (refundTotal < alreadyClosedRefunds + Number(caseItem.refund_amount ?? 0)) {
+      if (refundTotal < Number(caseItem.refund_amount ?? 0)) {
         return toast.error("Record the actual refund in Payment before closing this shortage case");
       }
     }
@@ -251,7 +257,12 @@ function PreordersPage() {
                         {caseItem.resolution_type === "refund" ? `Refund: ${formatKS(caseItem.refund_amount ?? 0)}` : caseItem.alternative_product_name}
                       </p>
                       {caseItem.status === "refund_pending" && (
-                        <Button size="sm" variant="outline" onClick={() => updateShortageStatus(r, caseItem, "refunded")}>Mark refunded</Button>
+                        <div className="flex flex-wrap gap-1">
+                          <Button size="sm" variant="outline" onClick={() => recordShortageRefund(r, caseItem)}>Record refund</Button>
+                          {(r.order?.payment_transactions ?? []).some((tx: Row) => tx.payment_kind === "refund" && tx.reference === `shortage:${caseItem.id}` && Number(tx.amount) >= Number(caseItem.refund_amount ?? 0)) && (
+                            <Button size="sm" variant="outline" onClick={() => updateShortageStatus(r, caseItem, "refunded")}>Mark refunded</Button>
+                          )}
+                        </div>
                       )}
                       {caseItem.status === "alternative_offered" && (
                         <div className="flex gap-1">
