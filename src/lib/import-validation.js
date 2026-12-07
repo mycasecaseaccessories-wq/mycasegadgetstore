@@ -141,3 +141,11 @@ export function getUnknownProducts(rows, products) {
   const productNames = new Set(products.map((product) => product.name.trim().toLowerCase()));
   return [...new Set(rows.map((row) => row.product_name?.trim()).filter((name) => Boolean(name) && !productNames.has(name.toLowerCase())))];
 }
+
+export function mapDeliveryToOrderStatus(deliveryStatus) {
+  const status = String(deliveryStatus ?? "PENDING").toUpperCase();
+  if (status === "CANCELLED") return "cancelled";
+  if (status === "COMPLETED") return "completed";
+  if (status === "DELIVERED") return "processing";
+  return "pending";
+}
