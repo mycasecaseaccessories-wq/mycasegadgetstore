@@ -13,3 +13,5 @@ export function insertParentWithChild<T extends { id?: string }> (args: {
 }): Promise<T>;
 
 export function getUnknownProducts(rows: ParsedRow[], products: { id: string; name: string }[]): string[];
+
+export function mapDeliveryToOrderStatus(deliveryStatus: string | undefined): "pending" | "processing" | "completed" | "cancelled";
