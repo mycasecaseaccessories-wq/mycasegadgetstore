@@ -11,3 +11,5 @@ export function insertParentWithChild<T extends { id?: string }> (args: {
   rollbackParent: (parent: T) => Promise<void>;
   entityLabel: string;
 }): Promise<T>;
+
+export function getUnknownProducts(rows: ParsedRow[], products: { id: string; name: string }[]): string[];
