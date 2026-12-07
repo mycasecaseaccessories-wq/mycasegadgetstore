@@ -197,7 +197,7 @@ function PreordersPage() {
   const counts = {
     total: rows.length,
     shipped: rows.filter((r: Row) => ["shipped", "delivered"].includes((r.fulfillment?.[0] ?? r.fulfillment)?.status)).length,
-    waiting: rows.filter((r: Row) => !((r.fulfillment?.[0] ?? r.fulfillment)?.status === "delivered")).length,
+    waiting: rows.filter((r: Row) => !["delivered", "cancelled", "returned"].includes((r.fulfillment?.[0] ?? r.fulfillment)?.status)).length,
   };
 
   if (rolesLoading) return <div className="p-8 text-center text-muted-foreground">Checking access…</div>;
@@ -226,8 +226,8 @@ function PreordersPage() {
           </tr></thead>
           <tbody>
             {isLoading && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Loading preorders…</td></tr>}
-            {error && <tr><td colSpan={7} className="p-8 text-center text-destructive">{(error as Error).message}</td></tr>}
-            {!isLoading && filtered.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No preorder items found</td></tr>}
+            {error && <tr><td colSpan={8} className="p-8 text-center text-destructive">{(error as Error).message}</td></tr>}
+            {!isLoading && filtered.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">No preorder items found</td></tr>}
             {filtered.map((r: Row) => {
               const f = r.fulfillment?.[0] ?? r.fulfillment ?? null;
               return <tr key={r.id} className="border-t align-top">
