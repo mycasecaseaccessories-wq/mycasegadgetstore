@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { getUnknownProducts, insertParentWithChild, parseTable, validDate, validateImportRows } from "@/lib/import-validation";
+import { getUnknownProducts, insertParentWithChild, mapDeliveryToOrderStatus, parseTable, validDate, validateImportRows } from "@/lib/import-validation";
 
 export const Route = createFileRoute("/_authenticated/imports")({
   component: () => (
@@ -160,7 +160,7 @@ async function saveSales(rows: ParsedRow[], products: { id: string; name: string
           deposit_amount: deposit,
           balance_amount: total - deposit,
           payment_status: deposit >= total ? "paid" : deposit > 0 ? "partial" : "unpaid",
-          status: "pending",
+          status: mapDeliveryToOrderStatus(deliveryStatus),
           delivery_status: allowedDelivery.includes(deliveryStatus) ? deliveryStatus : "PENDING",
         }).select("id").single();
         if (orderError || !order) throw orderError ?? new Error("Could not create sale");
