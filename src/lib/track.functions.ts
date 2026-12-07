@@ -13,7 +13,7 @@ export const trackOrders = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    let q = supabaseAdmin
+    const q = supabaseAdmin
       .from("orders")
       .select(
         "id, order_no, status, payment_status, total, created_at, items:order_items(id, product_name, quantity, line_total, fulfillment_type, estimated_arrival, deposit_required, fulfillment:preorder_fulfillments(status, shipping_provider, tracking_number, shipped_at, delivered_at))",
