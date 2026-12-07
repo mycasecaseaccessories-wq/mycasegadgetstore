@@ -41,59 +41,6 @@ function numberValue(value: string | undefined, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function validDate(value: string | undefined) {
-  const date = value?.trim() ?? "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Invalid or missing date: ${date || "(blank)"}. Use YYYY-MM-DD.`);
-  const parsed = new Date(`${date}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-    throw new Error(`Invalid calendar date: ${date}`);
-  }
-  return date;
-}
-
-function validateImportRows(rows: ParsedRow[], kind: ImportKind, rowNumbers: number[] = []): string | null {
-  const seenPhones = new Set<string>();
-  for (const [index, row] of rows.entries()) {
-    const rowNumber = rowNumbers[index] ?? index + 2;
-    if (kind === "customers") {
-      if (!row.name?.trim()) return `Row ${rowNumber}: customer name is required.`;
-      const phone = row.phone?.replace(/[\s-]/g, "") ?? "";
-      if (phone && seenPhones.has(phone)) return `Row ${rowNumber}: duplicate phone number ${phone} appears more than once in this import.`;
-      if (phone) seenPhones.add(phone);
-      continue;
-    }
-
-    const dateField = kind === "sales" ? "date" : "ordered_at";
-    try {
-      validDate(row[dateField]);
-    } catch (error) {
-      return `Row ${rowNumber}: ${error instanceof Error ? error.message : "Invalid date"}`;
-    }
-
-    const quantity = Number(String(row.quantity ?? "").replace(/[, ]/g, ""));
-    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(quantity)) {
-      return `Row ${rowNumber}: quantity must be a positive whole number.`;
-    }
-
-    if (kind === "sales") {
-      const unitPrice = Number(String(row.unit_price ?? "").replace(/[, ]/g, ""));
-      const deposit = row.deposit?.trim() ? Number(String(row.deposit).replace(/[, ]/g, "")) : 0;
-      if (!row.customer_name?.trim() || !row.product_name?.trim()) return `Row ${rowNumber}: customer and product names are required.`;
-      if (!Number.isFinite(unitPrice) || unitPrice <= 0) return `Row ${rowNumber}: sale unit price must be greater than 0.`;
-      if (!Number.isFinite(deposit) || deposit < 0 || deposit > unitPrice * quantity) return `Row ${rowNumber}: deposit must be between 0 and the sale total.`;
-      const status = (row.delivery_status || "PENDING").toUpperCase();
-      if (!["PENDING", "PREPARING", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"].includes(status)) return `Row ${rowNumber}: unsupported delivery status ${status}.`;
-    } else {
-      const unitCost = Number(String(row.unit_cost ?? "").replace(/[, ]/g, ""));
-      if (!row.supplier_name?.trim() || !row.product_name?.trim()) return `Row ${rowNumber}: supplier and product names are required.`;
-      if (!Number.isFinite(unitCost) || unitCost <= 0) return `Row ${rowNumber}: purchase unit cost must be greater than 0.`;
-      const status = (row.cargo_status || "ordered").toLowerCase();
-      if (!["ordered", "in_transit", "arrived"].includes(status)) return `Row ${rowNumber}: unsupported cargo status ${status}.`;
-    }
-  }
-  return null;
-}
-
 function ImportsPage() {
   const qc = useQueryClient();
   const [kind, setKind] = useState<ImportKind>("customers");
@@ -267,7 +214,7 @@ async function savePurchases(rows: ParsedRow[], products: { id: string; name: st
           unit_cost: unitCost,
           line_total: unitCost * quantity,
           tracking_code: row.tracking_code || null,
-          cargo_status,
+          cargo_status: cargoStatus,
         } as any);
         if (itemError) throw itemError;
       },
