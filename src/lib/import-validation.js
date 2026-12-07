@@ -116,3 +116,23 @@ export function parseTable(text, kind) {
   if (validationError) return { rows: [], error: validationError };
   return { rows, error: null };
 }
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export async function insertParentWithChild({ createParent, createChild, rollbackParent, entityLabel }) {
+  const parent = await createParent();
+  try {
+    await createChild(parent);
+  } catch (itemError) {
+    try {
+      await rollbackParent(parent);
+    } catch (rollbackError) {
+      const label = entityLabel.toLowerCase();
+      throw new Error(`${entityLabel} item save failed (${errorMessage(itemError)}); ${label} rollback also failed (${errorMessage(rollbackError)}). Please inspect ${label} ${parent.id ?? "record"}.`);
+    }
+    throw itemError;
+  }
+  return parent;
+}
