@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getUnknownProducts, insertParentWithChild, parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.js";
+import { getUnknownProducts, insertParentWithChild, mapDeliveryToOrderStatus, parseTable, splitDelimitedLine, validDate } from "../src/lib/import-validation.js";
 
 test("parses tab-separated values and preserves blank optional fields", () => {
   const result = parseTable("name\tphone\taddress\nAye\t09123\tYangon", "customers");
@@ -96,4 +96,11 @@ test("rejects unknown products case-insensitively without duplicating names", ()
   const rows = [{ product_name: "Case A" }, { product_name: "case a" }, { product_name: "Case B" }];
   const products = [{ id: "p1", name: "CASE A" }];
   assert.deepEqual(getUnknownProducts(rows, products), ["Case B"]);
+});
+
+test("maps completed, delivered and cancelled imports to valid order states", () => {
+  assert.equal(mapDeliveryToOrderStatus("COMPLETED"), "completed");
+  assert.equal(mapDeliveryToOrderStatus("DELIVERED"), "processing");
+  assert.equal(mapDeliveryToOrderStatus("CANCELLED"), "cancelled");
+  assert.equal(mapDeliveryToOrderStatus("PREPARING"), "pending");
 });
