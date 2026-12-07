@@ -51,7 +51,7 @@ export function AppSidebar() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { t } = useI18n();
-  const { isAdmin, loading: rolesLoading } = useRoles();
+  const { isAdmin, isStaff, loading: rolesLoading } = useRoles();
 
   const { data: settings } = useQuery({
     queryKey: ["settings"],
@@ -68,7 +68,7 @@ export function AppSidebar() {
     { title: t("nav.bulkVariants"), url: "/bulk-variants", icon: Layers, admin: false },
     { title: t("nav.calculator"), url: "/calculator", icon: Calculator, admin: false },
     { title: t("nav.orders"), url: "/orders", icon: ShoppingCart, admin: false },
-    { title: "Preorder Management", url: "/preorders", icon: PackageCheck, admin: false },
+    { title: "Preorder Management", url: "/preorders", icon: PackageCheck, admin: true, staff: true },
     { title: "Manual Sales", url: "/sales", icon: Receipt, admin: false },
     { title: t("nav.vouchers"), url: "/vouchers", icon: Receipt, admin: true },
     { title: t("nav.customers"), url: "/customers", icon: Users, admin: false },
@@ -89,7 +89,7 @@ export function AppSidebar() {
     { title: t("nav.backup"), url: "/backup", icon: DatabaseBackup, admin: true },
     { title: "RLS Test", url: "/rls-test", icon: ShieldCheck, admin: true },
     { title: t("nav.settings"), url: "/settings", icon: Settings, admin: true },
-  ].filter((i) => !i.admin || isAdmin || rolesLoading);
+  ].filter((i) => !i.admin || isAdmin || (i.staff && isStaff) || rolesLoading);
 
   const handleLogout = async () => {
     await signOut();
