@@ -2,79 +2,313 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RequireAdmin } from "@/components/RequireAdmin";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Download, Printer, TrendingUp } from "lucide-react";
+import { Download, Printer, TrendingUp, ShoppingBag, Package, CalendarDays, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { formatKS } from "@/lib/format";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_authenticated/reports")({ component: () => <RequireAdmin><ReportsPage /></RequireAdmin> });
+export const Route = createFileRoute("/_authenticated/reports")({
+  component: () => <RequireAdmin><ReportsPage /></RequireAdmin>,
+});
 
-type Order = { id: string; order_no: number; customer_name: string | null; customer_phone: string | null; order_source: string | null; total: number; deposit_amount: number; balance_amount: number; payment_status: string; delivery_status: string; created_at: string };
-type Purchase = { po_no: number; supplier_name: string | null; status: string; total: number; ordered_at: string; received_at: string | null };
-type Expense = { amount: number; category: string; spent_at: string };
+type Row = Record<string, any>;
+type Period = "day" | "month" | "year";
+const PAGE_SIZE = 1000;
 
-function dateTime(date: string, end = false) { return `${date}T${end ? "23:59:59" : "00:00:00"}`; }
-function csvValue(value: unknown) { return `"${String(value ?? "").replace(/"/g, '""')}"`; }
+function localDate(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function bounds(period: Period, date: string, month: string, year: string) {
+  if (period === "day") return { from: date, to: date };
+  if (period === "month") {
+    const [y, m] = month.split("-").map(Number);
+    return { from: `${month}-01`, to: localDate(new Date(y, m, 0)) };
+  }
+  return { from: `${year}-01-01`, to: `${year}-12-31` };
+}
+function inRange(value: string | null | undefined, from: string, to: string) {
+  if (!value) return false;
+  const day = value.slice(0, 10);
+  return day >= from && day <= to;
+}
+function orderOf(row: Row): Row {
+  return Array.isArray(row.order) ? row.order[0] ?? {} : row.order ?? {};
+}
+function fulfillmentRows(row: Row): Row[] {
+  const value = row.fulfillments ?? row.fulfillment ?? [];
+  return Array.isArray(value) ? value : value ? [value] : [];
+}
+function isDelivered(order: Row, fulfillments: Row[]) {
+  return fulfillments.some((f) => f.delivered_at || f.status === "delivered") ||
+    ["DELIVERED", "COMPLETED"].includes(String(order.delivery_status ?? "").toUpperCase()) ||
+    order.status === "completed";
+}
+function deliveredDate(order: Row, fulfillments: Row[]) {
+  const dates = fulfillments.map((f) => f.delivered_at).filter(Boolean).sort();
+  return dates[0] ?? order.updated_at ?? order.created_at;
+}
+function keyFor(productId: string | null | undefined, name: string) {
+  return productId || name.trim().toLowerCase();
+}
+async function fetchAll(build: (from: number, to: number) => any) {
+  const rows: Row[] = [];
+  for (let offset = 0; offset < 50000; offset += PAGE_SIZE) {
+    const { data, error } = await build(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as Row[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+function csvCell(value: unknown) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+}
 
 function ReportsPage() {
-  const today = new Date();
-  const [from, setFrom] = useState(new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10));
-  const [to, setTo] = useState(today.toISOString().slice(0, 10));
-  const range = { from: dateTime(from), to: dateTime(to, true) };
-  const queryOptions = { enabled: Boolean(from && to) };
+  const now = new Date();
+  const [period, setPeriod] = useState<Period>("month");
+  const [selectedDate, setSelectedDate] = useState(localDate(now));
+  const [selectedMonth, setSelectedMonth] = useState(localDate(now).slice(0, 7));
+  const [selectedYear, setSelectedYear] = useState(String(now.getFullYear()));
+  const range = bounds(period, selectedDate, selectedMonth, selectedYear);
 
-  const { data: orders = [], isLoading: ordersLoading } = useQuery({ queryKey: ["phase-c-orders", from, to], ...queryOptions, queryFn: async () => {
-    const { data, error } = await supabase.from("orders").select("id, order_no, customer_name, customer_phone, order_source, total, deposit_amount, balance_amount, payment_status, delivery_status, created_at").gte("created_at", range.from).lte("created_at", range.to).neq("status", "cancelled").order("created_at", { ascending: false });
-    if (error) throw error; return (data ?? []) as Order[];
-  }});
-  const { data: purchases = [] } = useQuery({ queryKey: ["phase-c-purchases", from, to], ...queryOptions, queryFn: async () => {
-    const { data, error } = await supabase.from("purchase_orders").select("po_no, supplier_name, status, total, ordered_at, received_at").gte("ordered_at", from).lte("ordered_at", to).order("ordered_at", { ascending: false });
-    if (error) throw error; return (data ?? []) as Purchase[];
-  }});
-  const { data: expenses = [] } = useQuery({ queryKey: ["phase-c-expenses", from, to], ...queryOptions, queryFn: async () => {
-    const { data, error } = await supabase.from("expenses").select("amount, category, spent_at").gte("spent_at", from).lte("spent_at", to).order("spent_at", { ascending: false });
-    if (error) throw error; return (data ?? []) as Expense[];
-  }});
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["business-reports-v2"],
+    queryFn: async () => {
+      const [orders, items, purchases, expenses] = await Promise.all([
+        fetchAll((from, to) => supabase.from("orders").select("id, order_no, total, status, payment_status, deposit_amount, balance_amount, delivery_status, order_source, created_at, updated_at").order("created_at", { ascending: true }).range(from, to)),
+        fetchAll((from, to) => (supabase.from("order_items" as any) as any).select("id, order_id, product_id, product_name, quantity, unit_price, line_total, fulfillment_type, created_at, order:orders(id, order_no, status, delivery_status, order_source, created_at, updated_at), fulfillments:preorder_fulfillments(status, delivered_at)").order("created_at", { ascending: true }).range(from, to)),
+        fetchAll((from, to) => (supabase.from("purchase_orders" as any) as any).select("id, po_no, supplier_name, status, total, ordered_at, received_at, items:purchase_order_items(id, product_id, product_name, variant, quantity, unit_cost, line_total, cargo_status)").order("ordered_at", { ascending: true }).range(from, to)),
+        fetchAll((from, to) => supabase.from("expenses").select("id, amount, category, spent_at").order("spent_at", { ascending: true }).range(from, to)),
+      ]);
+      return { orders, items, purchases, expenses };
+    },
+    staleTime: 30_000,
+  });
 
-  const metrics = useMemo(() => {
-    const sales = orders.reduce((sum, row) => sum + Number(row.total || 0), 0);
-    const collected = orders.reduce((sum, row) => sum + Number(row.deposit_amount || 0), 0);
-    const purchaseCost = purchases.reduce((sum, row) => sum + Number(row.total || 0), 0);
-    const expenseCost = expenses.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-    return { sales, collected, receivable: Math.max(0, sales - collected), purchaseCost, expenseCost, profit: sales - purchaseCost - expenseCost };
-  }, [orders, purchases, expenses]);
-  const customerHistory = useMemo(() => {
-    const map = new Map<string, { name: string; phone: string; orders: number; total: number; paid: number; balance: number }>();
-    orders.forEach((row) => { const key = row.customer_phone || row.customer_name || "Unknown"; const item = map.get(key) ?? { name: row.customer_name || "Unknown", phone: row.customer_phone || "", orders: 0, total: 0, paid: 0, balance: 0 }; item.orders += 1; item.total += Number(row.total || 0); item.paid += Number(row.deposit_amount || 0); item.balance += Number(row.balance_amount || 0); map.set(key, item); });
-    return Array.from(map.values()).sort((a, b) => b.total - a.total);
-  }, [orders]);
-  const byDay = useMemo(() => { const map = new Map<string, number>(); orders.forEach((row) => { const date = row.created_at.slice(0, 10); map.set(date, (map.get(date) || 0) + Number(row.total || 0)); }); return Array.from(map.entries()).sort().map(([date, total]) => ({ date, total })); }, [orders]);
+  const report = useMemo(() => {
+    const allOrders = data?.orders ?? [];
+    const allItems = data?.items ?? [];
+    const allPurchases = data?.purchases ?? [];
+    const allExpenses = data?.expenses ?? [];
+    const orders = allOrders.filter((o) => o.status !== "cancelled" && inRange(o.created_at, range.from, range.to));
+    const orderIds = new Set(orders.map((o) => o.id));
+    const salesItems = allItems.filter((item) => orderIds.has(item.order_id) && orderOf(item).status !== "cancelled");
+    const purchases = allPurchases.filter((po) => inRange(po.ordered_at, range.from, range.to));
+    const expenses = allExpenses.filter((e) => inRange(e.spent_at, range.from, range.to));
+
+    const avgCost = new Map<string, { qty: number; cost: number }>();
+    for (const po of allPurchases) {
+      const poReceived = po.status === "received" || !!po.received_at;
+      for (const item of po.items ?? []) {
+        if (!poReceived && item.cargo_status !== "arrived") continue;
+        const key = keyFor(item.product_id, item.product_name);
+        const qty = Number(item.quantity ?? 0);
+        const cost = Number(item.unit_cost ?? 0);
+        if (qty <= 0 || cost < 0) continue;
+        const current = avgCost.get(key) ?? { qty: 0, cost: 0 };
+        current.qty += qty;
+        current.cost += qty * cost;
+        avgCost.set(key, current);
+      }
+    }
+
+    const productMap = new Map<string, Row>();
+    const ensureProduct = (productId: string | null, name: string) => {
+      const key = keyFor(productId, name);
+      const existing = productMap.get(key) ?? { key, productId, name, soldQty: 0, sales: 0, boughtQty: 0, purchases: 0, deliveredQty: 0, deliveredSales: 0, cogs: 0, profit: 0, missingCostQty: 0 };
+      productMap.set(key, existing);
+      return existing;
+    };
+    for (const item of salesItems) {
+      const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
+      product.soldQty += Number(item.quantity ?? 0);
+      product.sales += Number(item.line_total ?? 0);
+    }
+    for (const po of purchases) {
+      for (const item of po.items ?? []) {
+        const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
+        product.boughtQty += Number(item.quantity ?? 0);
+        product.purchases += Number(item.line_total ?? (Number(item.quantity ?? 0) * Number(item.unit_cost ?? 0)));
+      }
+    }
+
+    let deliveredRevenue = 0;
+    let knownCogs = 0;
+    let missingCostQty = 0;
+    let deliveredQty = 0;
+    const completedRows: Row[] = [];
+    for (const item of allItems) {
+      const order = orderOf(item);
+      const fulfillments = fulfillmentRows(item);
+      if (order.status === "cancelled" || !isDelivered(order, fulfillments)) continue;
+      if (!inRange(deliveredDate(order, fulfillments), range.from, range.to)) continue;
+      const qty = Number(item.quantity ?? 0);
+      const revenue = Number(item.line_total ?? 0);
+      const product = ensureProduct(item.product_id, item.product_name || "Unknown product");
+      const costRow = avgCost.get(keyFor(item.product_id, item.product_name || "Unknown product"));
+      deliveredQty += qty;
+      product.deliveredQty += qty;
+      product.deliveredSales += revenue;
+      deliveredRevenue += revenue;
+      if (costRow && costRow.qty > 0) {
+        const cogs = (costRow.cost / costRow.qty) * qty;
+        knownCogs += cogs;
+        product.cogs += cogs;
+        product.profit += revenue - cogs;
+      } else {
+        missingCostQty += qty;
+        product.missingCostQty += qty;
+      }
+      completedRows.push({ name: item.product_name, quantity: qty, revenue, cost: costRow && costRow.qty > 0 ? (costRow.cost / costRow.qty) * qty : null, date: deliveredDate(order, fulfillments), orderNo: order.order_no, fulfillmentType: item.fulfillment_type ?? "IN_STOCK" });
+    }
+    const salesTotal = orders.reduce((sum, o) => sum + Number(o.total ?? 0), 0);
+    const purchaseTotal = purchases.reduce((sum, po) => sum + Number(po.total ?? 0), 0);
+    const collected = orders.reduce((sum, o) => sum + Number(o.deposit_amount ?? 0), 0);
+    const receivable = orders.reduce((sum, o) => sum + Number(o.balance_amount ?? 0), 0);
+    const expenseTotal = expenses.reduce((sum, e) => sum + Number(e.amount ?? 0), 0);
+    const grossProfit = deliveredRevenue - knownCogs;
+    const netProfit = grossProfit - expenseTotal;
+
+    const buckets = new Map<string, { label: string; sales: number; purchases: number; deliveredProfit: number }>();
+    const bucketKey = (date: string) => period === "year" ? date.slice(0, 7) : date.slice(0, 10);
+    for (const order of orders) {
+      const key = bucketKey(order.created_at);
+      const b = buckets.get(key) ?? { label: key, sales: 0, purchases: 0, deliveredProfit: 0 };
+      b.sales += Number(order.total ?? 0);
+      buckets.set(key, b);
+    }
+    for (const po of purchases) {
+      const key = bucketKey(po.ordered_at);
+      const b = buckets.get(key) ?? { label: key, sales: 0, purchases: 0, deliveredProfit: 0 };
+      b.purchases += Number(po.total ?? 0);
+      buckets.set(key, b);
+    }
+    for (const row of completedRows) {
+      const key = bucketKey(row.date);
+      const b = buckets.get(key) ?? { label: key, sales: 0, purchases: 0, deliveredProfit: 0 };
+      if (row.cost !== null) b.deliveredProfit += row.revenue - row.cost;
+      buckets.set(key, b);
+    }
+
+    const products = Array.from(productMap.values()).sort((a, b) => b.soldQty - a.soldQty);
+    return {
+      orders, salesItems, purchases, expenses, products, completedRows,
+      salesTotal, purchaseTotal, collected, receivable, expenseTotal,
+      deliveredRevenue, knownCogs, grossProfit, netProfit, missingCostQty, deliveredQty,
+      buckets: Array.from(buckets.values()).sort((a, b) => a.label.localeCompare(b.label)),
+      orderCount: orders.length,
+      purchaseCount: purchases.length,
+    };
+  }, [data, range.from, range.to, period]);
 
   const exportCsv = () => {
-    const rows = [
-      ["Section", "Reference", "Customer / Supplier", "Phone", "Status", "Total", "Paid / Received", "Balance", "Date"],
-      ...orders.map((row) => ["SALE", row.order_no, row.customer_name, row.customer_phone, `${row.order_source || "ONLINE"} · ${row.delivery_status}`, row.total, row.deposit_amount, row.balance_amount, row.created_at]),
-      ...purchases.map((row) => ["PURCHASE", row.po_no, row.supplier_name, "", row.status, row.total, row.received_at ? "RECEIVED" : "", "", row.ordered_at]),
-      ...expenses.map((row) => ["EXPENSE", row.category, "", "", "", row.amount, "", "", row.spent_at]),
+    if (!report) return;
+    const rows: unknown[][] = [
+      ["MY CASE BUSINESS REPORT", period.toUpperCase(), range.from, range.to],
+      [],
+      ["SUMMARY", "AMOUNT"],
+      ["Sales", report.salesTotal],
+      ["Purchases", report.purchaseTotal],
+      ["Delivered revenue", report.deliveredRevenue],
+      ["COGS (weighted average)", report.knownCogs],
+      ["Gross profit", report.grossProfit],
+      ["Expenses", report.expenseTotal],
+      ["Net profit", report.netProfit],
+      ["Deposit recorded on orders", report.collected],
+      ["Outstanding balance", report.receivable],
+      ["Delivered quantity without recorded cost", report.missingCostQty],
+      [],
+      ["PRODUCT", "SOLD QTY", "SALES", "PURCHASE QTY", "PURCHASE COST", "DELIVERED QTY", "DELIVERED PROFIT", "MISSING COST QTY"],
+      ...report.products.map((p) => [p.name, p.soldQty, p.sales, p.boughtQty, p.purchases, p.deliveredQty, p.profit, p.missingCostQty]),
+      [],
+      ["PURCHASE ORDERS", "SUPPLIER", "STATUS", "TOTAL", "ORDERED DATE"],
+      ...report.purchases.map((p) => [p.po_no, p.supplier_name, p.status, p.total, p.ordered_at]),
+      [],
+      ["DELIVERED ITEMS", "ORDER", "TYPE", "QTY", "REVENUE", "COST", "DELIVERED DATE"],
+      ...report.completedRows.map((r) => [r.name, r.orderNo, r.fulfillmentType, r.quantity, r.revenue, r.cost ?? "COST NOT RECORDED", r.date]),
     ];
-    const blob = new Blob(["\uFEFF" + rows.map((row) => row.map(csvValue).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = `phase-c-report-${from}-to-${to}.csv`; anchor.click(); URL.revokeObjectURL(url); toast.success("Report CSV exported");
+    const blob = new Blob(["\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `my-case-${period}-report-${range.from}-to-${range.to}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast.success("Report CSV exported");
+  };
+
+  const setQuickPeriod = (next: Period) => {
+    setPeriod(next);
+    const d = new Date();
+    setSelectedDate(localDate(d));
+    setSelectedMonth(localDate(d).slice(0, 7));
+    setSelectedYear(String(d.getFullYear()));
   };
 
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Phase C</p><h2 className="mt-1 text-2xl font-bold">Reports & Profit</h2><p className="text-sm text-muted-foreground">Sales, purchases, expenses, customer history, and collection balance in one date range.</p></div><div className="flex gap-2"><Button variant="outline" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Print / PDF</Button><Button variant="outline" onClick={exportCsv}><Download className="mr-2 h-4 w-4" />Export report CSV</Button></div></div>
-    <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><div className="space-y-1.5"><Label>From</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div><div className="space-y-1.5"><Label>To</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={() => { const d = new Date(); setFrom(new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>This month</Button><Button size="sm" variant="secondary" onClick={() => { const d = new Date(); const start = new Date(d); start.setDate(d.getDate() - 29); setFrom(start.toISOString().slice(0, 10)); setTo(d.toISOString().slice(0, 10)); }}>Last 30 days</Button></div></CardContent></Card>
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6"><Stat label="Sales" value={formatKS(metrics.sales)} /><Stat label="Collected" value={formatKS(metrics.collected)} /><Stat label="Receivable" value={formatKS(metrics.receivable)} /><Stat label="Purchases" value={formatKS(metrics.purchaseCost)} /><Stat label="Expenses" value={formatKS(metrics.expenseCost)} /><Stat label="Net profit" value={formatKS(metrics.profit)} positive={metrics.profit >= 0} /></div>
-    <div className="grid gap-4 lg:grid-cols-2"><Card><CardHeader><CardTitle className="text-base">Daily sales</CardTitle></CardHeader><CardContent>{byDay.length ? <div className="space-y-2">{byDay.map((row) => <div key={row.date} className="flex items-center gap-3 text-sm"><span className="w-24 text-muted-foreground">{row.date}</span><div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${Math.max(4, Math.round((row.total / Math.max(...byDay.map((item) => item.total))) * 100))}%` }} /></div><span className="w-28 text-right font-medium">{formatKS(row.total)}</span></div>)}</div> : <Empty text={ordersLoading ? "Loading…" : "No sales in this range"} />}</CardContent></Card><Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><TrendingUp className="h-4 w-4 text-primary" />Purchase and expense summary</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><Summary label="Sales orders" value={`${orders.length} records`} /><Summary label="Purchase orders" value={`${purchases.length} records`} /><Summary label="Received purchases" value={`${purchases.filter((row) => row.status === "received" || row.received_at).length} records`} /><Summary label="Expense entries" value={`${expenses.length} records`} /></CardContent></Card></div>
-    <Card><CardHeader><CardTitle className="text-base">Customer history</CardTitle></CardHeader><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Customer</th><th>Phone</th><th>Orders</th><th>Total</th><th>Paid</th><th className="pr-4">Balance</th></tr></thead><tbody>{customerHistory.length ? customerHistory.map((row) => <tr key={`${row.name}-${row.phone}`} className="border-t"><td className="px-4 py-3 font-medium">{row.name}</td><td>{row.phone || "—"}</td><td>{row.orders}</td><td>{formatKS(row.total)}</td><td className="text-emerald-600">{formatKS(row.paid)}</td><td className="pr-4 text-amber-600">{formatKS(row.balance)}</td></tr>) : <tr><td colSpan={6}><Empty text="No customer history in this range" /></td></tr>}</tbody></table></CardContent></Card>
-    <Card><CardHeader><CardTitle className="text-base">Recent transactions</CardTitle></CardHeader><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[800px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Type</th><th>Reference</th><th>Customer / Supplier</th><th>Status</th><th>Total</th><th className="pr-4">Date</th></tr></thead><tbody>{orders.slice(0, 25).map((row) => <tr key={row.id} className="border-t"><td className="px-4 py-3"><Badge variant="outline">{row.order_source || "ONLINE"}</Badge></td><td>#{row.order_no}</td><td>{row.customer_name || "—"}</td><td>{row.payment_status} · {row.delivery_status}</td><td>{formatKS(row.total)}</td><td className="pr-4">{row.created_at.slice(0, 10)}</td></tr>)}{!orders.length && <tr><td colSpan={6}><Empty text="No sales in this range" /></td></tr>}</tbody></table></CardContent></Card>
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">MY CASE · BUSINESS REPORTS</p><h2 className="mt-1 text-2xl font-bold">Daily / Monthly / Yearly Closing</h2><p className="text-sm text-muted-foreground">Preorder + In-stock · Sales, purchases, delivered profit and product performance.</p></div>
+      <div className="flex gap-2"><Button variant="outline" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Print / PDF</Button><Button variant="outline" onClick={exportCsv} disabled={!report}><Download className="mr-2 h-4 w-4" />Export CSV</Button></div>
+    </div>
+
+    <Card><CardContent className="flex flex-wrap items-end gap-3 p-4">
+      <div className="min-w-40 space-y-1.5"><Label>Closing type</Label><Select value={period} onValueChange={(v) => setQuickPeriod(v as Period)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="day">Daily closing</SelectItem><SelectItem value="month">Monthly closing</SelectItem><SelectItem value="year">Yearly closing</SelectItem></SelectContent></Select></div>
+      {period === "day" && <div className="space-y-1.5"><Label>Date</Label><Input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} /></div>}
+      {period === "month" && <div className="space-y-1.5"><Label>Month</Label><Input type="month" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} /></div>}
+      {period === "year" && <div className="space-y-1.5"><Label>Year</Label><Input type="number" min="2000" max="2100" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="w-32" /></div>}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="h-4 w-4" />{range.from} → {range.to}</div>
+    </CardContent></Card>
+
+    {error && <Card><CardContent className="p-4 text-sm text-destructive">{error instanceof Error ? error.message : "Could not load reports"}</CardContent></Card>}
+    {isLoading ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Loading business records…</CardContent></Card> : report && <>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <Stat label="Sales" value={formatKS(report.salesTotal)} />
+        <Stat label="Purchases" value={formatKS(report.purchaseTotal)} />
+        <Stat label="Delivered Gross Profit" value={formatKS(report.grossProfit)} positive={report.grossProfit >= 0} />
+        <Stat label="Expenses" value={formatKS(report.expenseTotal)} />
+        <Stat label="Net Profit" value={formatKS(report.netProfit)} positive={report.netProfit >= 0} />
+        <Stat label="Deposit Recorded" value={formatKS(report.collected)} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Orders" value={String(report.orderCount)} />
+        <Stat label="Purchase Orders" value={String(report.purchaseCount)} />
+        <Stat label="Outstanding Balance" value={formatKS(report.receivable)} />
+        <Stat label="Delivered Quantity" value={String(report.deliveredQty)} />
+      </div>
+      {report.missingCostQty > 0 && <Card className="border-amber-500/40"><CardContent className="flex gap-3 p-4 text-sm"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /><div><p className="font-semibold">Purchase cost is missing for {report.missingCostQty} delivered item(s).</p><p className="text-muted-foreground">Those items are excluded from gross profit instead of guessing their cost. Add the matching product to a received Purchase Order to complete the calculation.</p></div></CardContent></Card>}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><TrendingUp className="h-4 w-4" />Sales / Purchase / Profit trend</CardTitle></CardHeader><CardContent className="space-y-3">{report.buckets.length ? report.buckets.map((b) => <div key={b.label} className="space-y-1"><div className="flex justify-between text-xs"><span>{b.label}</span><span>Sales {formatKS(b.sales)} · Purchase {formatKS(b.purchases)} · Profit {formatKS(b.deliveredProfit)}</span></div><div className="grid grid-cols-3 gap-1"><div className="h-2 rounded bg-primary/80" style={{ width: `${Math.max(2, b.sales / Math.max(1, ...report.buckets.map((x) => x.sales)) * 100)}%` }} /><div className="h-2 rounded bg-amber-500/80" style={{ width: `${Math.max(2, b.purchases / Math.max(1, ...report.buckets.map((x) => x.purchases)) * 100)}%` }} /><div className="h-2 rounded bg-emerald-500/80" style={{ width: `${Math.max(2, Math.max(0, b.deliveredProfit) / Math.max(1, ...report.buckets.map((x) => Math.max(0, x.deliveredProfit))) * 100)}%` }} /></div></div>) : <Empty text="No transactions in this period" />}</CardContent></Card>
+        <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShoppingBag className="h-4 w-4" />Sales & collection</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><Summary label="Sales orders" value={String(report.orderCount)} /><Summary label="Total sales value" value={formatKS(report.salesTotal)} /><Summary label="Deposit recorded on orders" value={formatKS(report.collected)} /><Summary label="Outstanding balance" value={formatKS(report.receivable)} /><Summary label="Delivered sales value" value={formatKS(report.deliveredRevenue)} /></CardContent></Card>
+      </div>
+
+      <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><Package className="h-4 w-4" />Product sales & purchase performance</CardTitle><p className="text-xs text-muted-foreground">Sorted by quantity sold. Sales and purchases are shown separately; profit is based on delivered items.</p></CardHeader><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[900px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Product</th><th>Sold Qty</th><th>Sales</th><th>Purchased Qty</th><th>Purchase Cost</th><th>Delivered Qty</th><th>Delivered Profit</th><th className="pr-4">Cost Missing</th></tr></thead><tbody>{report.products.map((p) => <tr key={p.key} className="border-t"><td className="px-4 py-3 font-medium">{p.name}</td><td>{p.soldQty}</td><td>{formatKS(p.sales)}</td><td>{p.boughtQty}</td><td>{formatKS(p.purchases)}</td><td>{p.deliveredQty}</td><td className={p.profit >= 0 ? "text-emerald-600" : "text-destructive"}>{formatKS(p.profit)}</td><td className="pr-4">{p.missingCostQty || "—"}</td></tr>)}{!report.products.length && <tr><td colSpan={8}><Empty text="No product sales or purchases in this period" /></td></tr>}</tbody></table></CardContent></Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card><CardHeader><CardTitle className="text-base">Supplier purchase list</CardTitle></CardHeader><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[560px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">PO No.</th><th>Supplier</th><th>Status</th><th>Total</th><th className="pr-4">Date</th></tr></thead><tbody>{report.purchases.map((p) => <tr key={p.id} className="border-t"><td className="px-4 py-3">#{p.po_no}</td><td>{p.supplier_name || "—"}</td><td><Badge variant="outline">{p.status}</Badge></td><td>{formatKS(Number(p.total || 0))}</td><td className="pr-4">{p.ordered_at}</td></tr>)}{!report.purchases.length && <tr><td colSpan={5}><Empty text="No purchases in this period" /></td></tr>}</tbody></table></CardContent></Card>
+        <Card><CardHeader><CardTitle className="text-base">Delivered product history</CardTitle></CardHeader><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[560px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Product</th><th>Type</th><th>Qty</th><th>Revenue</th><th>Cost</th><th className="pr-4">Date</th></tr></thead><tbody>{report.completedRows.slice(0, 100).map((r, i) => <tr key={i} className="border-t"><td className="px-4 py-3">{r.name}<span className="block text-xs text-muted-foreground">Order #{r.orderNo}</span></td><td><Badge variant="outline">{r.fulfillmentType}</Badge></td><td>{r.quantity}</td><td>{formatKS(r.revenue)}</td><td>{r.cost === null ? <span className="text-amber-600">Not recorded</span> : formatKS(r.cost)}</td><td className="pr-4">{String(r.date).slice(0, 10)}</td></tr>)}{!report.completedRows.length && <tr><td colSpan={6}><Empty text="No delivered products in this period" /></td></tr>}</tbody></table></CardContent></Card>
+      </div>
+    </>}
   </div>;
 }
-function Stat({ label, value, positive }: { label: string; value: string; positive?: boolean }) { return <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-lg font-semibold ${positive === false ? "text-destructive" : positive ? "text-emerald-600" : ""}`}>{value}</p></CardContent></Card>; }
-function Summary({ label, value }: { label: string; value: string }) { return <div className="flex items-center justify-between border-b pb-2 last:border-0"><span className="text-muted-foreground">{label}</span><span className="font-medium">{value}</span></div>; }
-function Empty({ text }: { text: string }) { return <p className="py-8 text-center text-sm text-muted-foreground">{text}</p>; }
+
+function Stat({ label, value, positive }: { label: string; value: string; positive?: boolean }) {
+  return <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-lg font-semibold ${positive === false ? "text-destructive" : positive ? "text-emerald-600" : ""}`}>{value}</p></CardContent></Card>;
+}
+function Summary({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-center justify-between border-b pb-2 last:border-0"><span className="text-muted-foreground">{label}</span><span className="font-medium">{value}</span></div>;
+}
+function Empty({ text }: { text: string }) {
+  return <p className="py-8 text-center text-sm text-muted-foreground">{text}</p>;
+}
