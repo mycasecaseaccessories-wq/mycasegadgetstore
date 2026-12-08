@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "npm run test:imports && npm run typecheck && npm run lint && vite build",
+    "build": "npm run test:imports && npm run test:inventory && npm run typecheck && npm run lint && vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run build",
-    "test:imports": "node --test tests/import-validation.test.mjs"
+    "test:imports": "node --test tests/import-validation.test.mjs",
+    "test:inventory": "node --test tests/inventory.test.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
