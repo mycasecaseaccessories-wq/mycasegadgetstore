@@ -149,6 +149,45 @@ export type Database = {
         }
         Relationships: []
       }
+      order_payment_transactions: {
+        Row: {
+          id: string
+          order_id: string
+          payment_kind: string
+          amount: number
+          payment_method_id: string | null
+          reference: string | null
+          note: string | null
+          idempotency_key: string | null
+          recorded_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          payment_kind: string
+          amount: number
+          payment_method_id?: string | null
+          reference?: string | null
+          note?: string | null
+          idempotency_key?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          payment_kind?: string
+          amount?: number
+          payment_method_id?: string | null
+          reference?: string | null
+          note?: string | null
+          idempotency_key?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       order_item_costs: {
         Row: {
           order_item_id: string
@@ -340,6 +379,7 @@ export type Database = {
           subtotal: number
           total: number
           deposit_amount: number
+          deposit_paid: number
           tracking_number: string | null
           updated_at: string
           user_id: string | null
@@ -366,6 +406,7 @@ export type Database = {
           subtotal?: number
           total?: number
           deposit_amount?: number
+          deposit_paid?: number
           tracking_number?: string | null
           updated_at?: string
           user_id?: string | null
@@ -392,6 +433,7 @@ export type Database = {
           subtotal?: number
           total?: number
           deposit_amount?: number
+          deposit_paid?: number
           tracking_number?: string | null
           updated_at?: string
           user_id?: string | null
