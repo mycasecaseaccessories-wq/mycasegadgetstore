@@ -164,11 +164,13 @@ function CartPage() {
       if (!orderId) throw new Error("Order could not be created");
       if (!user && !guestCapability) throw new Error("Guest order verification could not be created");
 
-      const paymentArgs: Record<string, string | null> = {
+      // Call the explicit 3-argument overload to avoid ambiguity with the
+      // legacy 2-argument compatibility wrapper.
+      const paymentArgs = {
         p_order_id: orderId,
         p_payment_method_id: paymentMethodId || null,
+        p_guest_capability: guestCapability,
       };
-      if (guestCapability) paymentArgs.p_guest_capability = guestCapability;
 
       const { error: paymentError } = await supabase.rpc(
         "finalize_order_payment_details",
