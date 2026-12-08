@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { formatKS } from "@/lib/format";
+import { calculateStockAdjustment, getInventoryNumbers } from "@/lib/inventory";
 import { StorageImage } from "@/components/StorageImage";
 import { toast } from "sonner";
 
@@ -136,13 +137,13 @@ function InventoryPage() {
       type: "product" | "variant",
       product: Product,
     ): InventoryRow => {
-      const stockIn = Math.max(0, Number(source.stock_in ?? 0));
-      const sold = Math.max(0, Number(source.sold_qty ?? 0));
-      const reserved = Math.max(0, Number(source.reserved_qty ?? 0));
-      const onHand = stockIn - sold;
-      const available = onHand - reserved;
-      const threshold = Math.max(0, Number(product.low_stock_threshold ?? 5));
-      const state = available <= 0 ? "out" : available <= threshold ? "low" : "ok";
+      const stock = getInventoryNumbers({
+        stock_in: source.stock_in,
+        sold_qty: source.sold_qty,
+        reserved_qty: source.reserved_qty,
+        low_stock_threshold: product.low_stock_threshold,
+      });
+      const { stockIn, sold, reserved, available, threshold, state } = stock;
       const detail = type === "variant"
         ? [((source as Variant).size ?? ""), ((source as Variant).color ?? "")].filter(Boolean).join(" · ") || (source as Variant).name
         : "Main product stock";
@@ -199,22 +200,24 @@ function InventoryPage() {
   const saveAdjustment = async () => {
     if (!adjustTarget) return;
     const qty = Number(quantity);
-    if (!Number.isSafeInteger(qty) || qty <= 0) {
-      toast.error("Enter a positive whole-number quantity.");
-      return;
-    }
     if (!reason.trim()) {
       toast.error("Please enter a reason for this stock adjustment.");
       return;
     }
-
-    const delta = adjustType === "in" ? qty : -qty;
-    const nextStock = adjustTarget.stockIn + delta;
-    const committed = adjustTarget.sold + adjustTarget.reserved;
-    if (nextStock < committed) {
-      toast.error(`Cannot reduce stock below sold + reserved quantity (${committed}).`);
+    let adjustment: { delta: number; nextStock: number; committed: number };
+    try {
+      adjustment = calculateStockAdjustment({
+        stockIn: adjustTarget.stockIn,
+        sold: adjustTarget.sold,
+        reserved: adjustTarget.reserved,
+        quantity: qty,
+        direction: adjustType,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Invalid stock adjustment.");
       return;
     }
+    const { delta, nextStock } = adjustment;
 
     setSaving(true);
     try {
