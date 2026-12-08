@@ -165,7 +165,15 @@ function InventoryPage() {
       };
     };
 
-    const productRows = products.map((product) => toRow(product, "product", product));
+    const variantProductIds = new Set(variants.map((variant) => variant.product_id));
+    const productRows = products
+      .filter((product) =>
+        !variantProductIds.has(product.id)
+        || Number(product.stock_in ?? 0) > 0
+        || Number(product.sold_qty ?? 0) > 0
+        || Number(product.reserved_qty ?? 0) > 0
+      )
+      .map((product) => toRow(product, "product", product));
     const variantRows = variants.flatMap((variant) => {
       const product = productById.get(variant.product_id);
       return product ? [toRow(variant, "variant", product)] : [];
