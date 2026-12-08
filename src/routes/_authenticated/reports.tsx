@@ -366,6 +366,11 @@ function ReportsPage() {
       (sum, row) => sum + Math.max(0, Number(row.total ?? 0) - Number(row.paid_amount ?? 0)),
       0,
     );
+    const inventoryValue = inventoryCosts.reduce(
+      (sum, row) => sum + Number(row.average_cost_mmk ?? 0) * Number(row.costed_stock_qty ?? 0),
+      0,
+    );
+    const uncostedStockUnits = costSetupRows.reduce((sum, row) => sum + row.uncostedQty, 0);
     const costedLines = saleItems.filter((item) => costByItemId.get(item.id)?.cost_status === "costed").length;
     const incompleteLines = saleItems.filter((item) => costByItemId.get(item.id)?.cost_status !== "costed").length;
     const grossProfit = sales - cogs;
@@ -378,6 +383,8 @@ function ReportsPage() {
       collected,
       receivable,
       payable,
+      inventoryValue,
+      uncostedStockUnits,
       grossProfit,
       netProfit: grossProfit - expenseCost,
       completedOrders: completedOrders.length,
@@ -385,7 +392,7 @@ function ReportsPage() {
       incompleteLines,
       costComplete: incompleteLines === 0,
     };
-  }, [orders, itemCosts, expenses, purchases, payments, receivableOrders, payableOrders, saleItems, costByItemId]);
+  }, [orders, itemCosts, expenses, purchases, payments, receivableOrders, payableOrders, inventoryCosts, costSetupRows, saleItems, costByItemId]);
 
   const customerHistory = useMemo(() => {
     const map = new Map<string, { name: string; phone: string; orders: number; total: number; paid: number; balance: number }>();
@@ -554,11 +561,13 @@ function ReportsPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Open order receivables" value={formatKS(metrics.receivable)} icon={<CircleDollarSign className="h-4 w-4" />} />
         <Stat label="Supplier payables" value={formatKS(metrics.payable)} icon={<Wallet className="h-4 w-4" />} />
         <Stat label="Purchase orders (period)" value={formatKS(metrics.purchaseCost)} icon={<Package className="h-4 w-4" />} />
         <Stat label="Order bookings (period)" value={formatKS(metrics.bookedSales)} />
+        <Stat label="Inventory at cost" value={formatKS(metrics.inventoryValue)} />
+        <Stat label="Uncosted stock units" value={String(metrics.uncostedStockUnits)} positive={metrics.uncostedStockUnits === 0} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
