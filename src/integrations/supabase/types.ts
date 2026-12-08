@@ -360,6 +360,7 @@ export type Database = {
         Row: {
           balance_amount: number
           created_at: string
+          completed_at: string | null
           customer_id: string | null
           customer_name: string | null
           customer_phone: string | null
@@ -387,6 +388,7 @@ export type Database = {
         Insert: {
           balance_amount?: number
           created_at?: string
+          completed_at?: string | null
           customer_id?: string | null
           customer_name?: string | null
           customer_phone?: string | null
