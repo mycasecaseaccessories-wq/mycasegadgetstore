@@ -1,7 +1,7 @@
 # MY CASE Production Readiness — 2026-12-08
 
 ## Scope
-Phase 4 full-flow verification and Phase 5 production readiness. Production has not been promoted or modified by this audit except for the two already-applied RPC permission hardening migrations recorded below.
+Phase 4 full-flow verification and Phase 5 production readiness. Production has not been promoted. This audit applied the two RPC permission hardening migrations plus the member-preorder checkout and per-quantity deposit fixes; no Production order or product records were changed.
 
 ## Verified
 
@@ -21,10 +21,9 @@ Phase 4 full-flow verification and Phase 5 production readiness. Production has 
 
 ## Confirmed gaps / blockers
 
-1. **Inventory accounting parity:** TEST has `private.stock_purchase_line_on_arrival()` and `private.apply_inventory_receipt_cost(...)`, plus `purchase_order_items.landed_unit_cost_mmk` and an inventory receipt activity trigger. Production still uses the older public `auto_stock_in_on_arrival()` / `auto_stock_in_on_insert()` trigger functions and lacks the TEST receipt-history trigger. Do not copy this blindly: the TEST function allocates cargo cost and calls a private costing routine; the complete schema/function migration set and backfill strategy must be captured and validated before applying to Production.
+1. **Inventory accounting parity:** TEST has three additional tables (`inventory_costs`, `order_item_costs`, `purchase_order_payments`), `purchase_order_items.landed_unit_cost_mmk`, `private.stock_purchase_line_on_arrival()`, `private.apply_inventory_receipt_cost(...)`, and an inventory receipt activity trigger with staff read policy. Production still uses the older public stock receipt triggers and lacks this costing/history schema. This is a material inventory-accounting feature gap, not a simple trigger-only difference; the complete schema/function migration set and data reconciliation/backfill strategy must be captured and validated before applying to Production.
 2. **Browser E2E:** GitHub CI currently runs dependency audit, typecheck, lint, and build; it does not run Playwright/Cypress browser tests. The preview URL could not be opened by the available browser/web access path, so no visual or authenticated browser flow is certified.
-3. **Inventory-costing parity:** TEST has three additional tables (`inventory_costs`, `order_item_costs`, `purchase_order_payments`) plus the landed-cost stock receipt routine and inventory activity history trigger. Production does not. This is a material inventory-accounting feature gap, not a simple trigger-only difference; it needs a reviewed, complete schema/data migration and reconciliation/backfill plan before Production is updated.
-4. **Leaked password protection:** Supabase Security Advisor still reports `auth_leaked_password_protection` disabled on Production. This is an Auth Dashboard setting, not a database migration. The available Supabase project tools do not expose an Auth config update operation; do not claim it enabled.
+3. **Leaked password protection:** Supabase Security Advisor still reports `auth_leaked_password_protection` disabled on Production. This is an Auth Dashboard setting, not a database migration. The available Supabase project tools do not expose an Auth config update operation; do not claim it enabled.
 5. **Backup / restore:** Supabase's project toolset exposes a project restore action but no read-only scheduled-backup listing or restore-point verification. The restore action is destructive and was not called. The in-app JSON backup page is not a database backup: it omits Auth/roles and several operational tables (including preorder fulfillment, shortage resolution, payment transaction, and inventory activity data), and its import is not transactional. It must not be treated as a complete disaster-recovery plan.
 6. **Rollback readiness:** No verified recent Production backup/restore point or tested restore drill is available in this audit. A rollback plan can preserve the prior Vercel deployment, but that does not reverse database migrations or restore lost data.
 
@@ -33,7 +32,6 @@ Phase 4 full-flow verification and Phase 5 production readiness. Production has 
 **NO-GO — do not promote Preview to Production yet.**
 
 Release gates:
-- Run authenticated browser E2E against the latest READY Preview for guest/member preorder checkout and all operational workflows.
 - Reconcile TEST inventory-costing/activity-history migrations, including the three TEST-only tables and landed-cost calculations; add reviewed, version-controlled migration files and a data reconciliation/backfill plan before Production application.
 - Enable leaked-password protection in Supabase Auth settings and verify the Advisor finding clears.
 - Verify a current Supabase backup or PITR recovery point and document restore ownership/downtime; do not perform a destructive restore as a test.
