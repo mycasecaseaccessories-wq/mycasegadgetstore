@@ -102,6 +102,8 @@ function POPage() {
     null,
   );
   const [payAmount, setPayAmount] = useState<number | undefined>(0);
+  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [payNote, setPayNote] = useState("");
   const [saving, setSaving] = useState(false);
 
   const { data: suppliers = [] } = useQuery({
@@ -193,6 +195,22 @@ function POPage() {
       return Array.from(map.entries())
         .map(([name, owed]) => ({ name, owed }))
         .sort((a, b) => b.owed - a.owed);
+    },
+  });
+
+  const { data: poPayments = [] } = useQuery({
+    queryKey: ["purchase-order-payments", payDialog?.id],
+    enabled: !!payDialog,
+    queryFn: async () => {
+      if (!payDialog) return [];
+      const { data, error } = await supabase
+        .from("purchase_order_payments")
+        .select("id, amount, paid_at, note, created_at")
+        .eq("purchase_order_id", payDialog.id)
+        .order("paid_at", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
@@ -326,18 +344,35 @@ function POPage() {
 
   const recordPayment = async () => {
     if (!payDialog) return;
-    const newPaid = Math.max(0, payDialog.paid + Number(payAmount ?? 0));
-    const status: PaymentStatus =
-      newPaid >= payDialog.total ? "paid" : newPaid > 0 ? "partial" : "unpaid";
-    await supabase
-      .from("purchase_orders")
-      .update({ paid_amount: newPaid, payment_status: status } as any)
-      .eq("id", payDialog.id);
-    toast.success("Payment recorded");
-    setPayDialog(null);
-    setPayAmount(0);
-    qc.invalidateQueries({ queryKey: ["purchase_orders"] });
-    qc.invalidateQueries({ queryKey: ["supplier-debts"] });
+    const amount = Number(payAmount);
+    const outstanding = Math.max(0, payDialog.total - payDialog.paid);
+    if (!Number.isFinite(amount) || amount <= 0) return toast.error("Enter a payment amount greater than zero.");
+    if (amount > outstanding) return toast.error("Payment cannot exceed the outstanding supplier balance.");
+    if (!payDate) return toast.error("Payment date is required.");
+
+    setSaving(true);
+    try {
+      const { error } = await supabase.rpc("record_purchase_order_payment", {
+        p_purchase_order_id: payDialog.id,
+        p_amount: amount,
+        p_paid_at: payDate,
+        p_note: payNote.trim() || null,
+      });
+      if (error) throw error;
+      toast.success("Supplier payment recorded.");
+      setPayDialog(null);
+      setPayAmount(0);
+      setPayNote("");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["purchase_orders"] }),
+        qc.invalidateQueries({ queryKey: ["supplier-debts"] }),
+        qc.invalidateQueries({ queryKey: ["purchase-order-payments"] }),
+      ]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not record supplier payment.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -609,7 +644,7 @@ function POPage() {
                             <SelectContent>
                               <SelectItem value="ordered">Ordered</SelectItem>
                               <SelectItem value="in_transit">In transit</SelectItem>
-                              <SelectItem value="arrived">Arrived</SelectItem>
+                              
                             </SelectContent>
                           </Select>
                           <div className="col-span-2 flex items-center justify-end text-xs text-muted-foreground">
@@ -831,6 +866,8 @@ function POPage() {
                                     paid: Number(p.paid_amount ?? 0),
                                   });
                                   setPayAmount(owed);
+                                  setPayDate(new Date().toISOString().slice(0, 10));
+                                  setPayNote("");
                                 }}
                               >
                                 <Wallet className="mr-1 h-4 w-4" />
@@ -997,9 +1034,32 @@ function POPage() {
                 <Label>Payment amount (KS)</Label>
                 <Input
                   type="number"
-                            value={payAmount ?? ""}
-                            onChange={(e) => setPayAmount(e.target.value === "" ? undefined : Number(e.target.value))}
+                  min="0.01"
+                  max={Math.max(0, payDialog.total - payDialog.paid)}
+                  value={payAmount ?? ""}
+                  onChange={(e) => setPayAmount(e.target.value === "" ? undefined : Number(e.target.value))}
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Payment date</Label>
+                <Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Note (optional)</Label>
+                <Input value={payNote} onChange={(e) => setPayNote(e.target.value)} placeholder="Bank transfer reference or note" />
+              </div>
+              <div className="border-t pt-3">
+                <p className="mb-2 text-sm font-medium">Payment history</p>
+                {poPayments.length ? (
+                  <div className="max-h-36 space-y-2 overflow-y-auto">
+                    {poPayments.map((payment) => (
+                      <div key={payment.id} className="flex items-start justify-between gap-3 text-xs">
+                        <div><p className="font-medium">{payment.paid_at}</p><p className="text-muted-foreground">{payment.note || "No note"}</p></div>
+                        <span className="font-semibold">{formatMoney(Number(payment.amount))}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-xs text-muted-foreground">No payment history yet.</p>}
               </div>
             </div>
           )}
@@ -1013,7 +1073,7 @@ function POPage() {
             >
               Cancel
             </Button>
-            <Button onClick={recordPayment}>Save</Button>
+            <Button onClick={recordPayment} disabled={saving}>{saving ? "Saving…" : "Save payment"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
