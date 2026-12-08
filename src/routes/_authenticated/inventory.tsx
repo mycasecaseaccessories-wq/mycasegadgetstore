@@ -77,6 +77,26 @@ type InventoryRow = {
   state: "ok" | "low" | "out";
 };
 
+type InventoryHistoryMetadata = {
+  source?: string;
+  reason?: string;
+  stock_before?: number | string;
+  stock_after?: number | string;
+  quantity?: number | string;
+};
+
+function readInventoryHistoryMetadata(value: unknown): InventoryHistoryMetadata {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const record = value as Record<string, unknown>;
+  return {
+    source: typeof record.source === "string" ? record.source : undefined,
+    reason: typeof record.reason === "string" ? record.reason : undefined,
+    stock_before: typeof record.stock_before === "number" || typeof record.stock_before === "string" ? record.stock_before : undefined,
+    stock_after: typeof record.stock_after === "number" || typeof record.stock_after === "string" ? record.stock_after : undefined,
+    quantity: typeof record.quantity === "number" || typeof record.quantity === "string" ? record.quantity : undefined,
+  };
+}
+
 type AdjustmentTarget = Pick<
   InventoryRow,
   "id" | "type" | "productId" | "name" | "detail" | "stockIn" | "sold" | "reserved" | "available"
@@ -243,7 +263,7 @@ function InventoryPage() {
         if (error) throw error;
         result = data;
       } else {
-        const { data, error } = await (supabase.from("product_variants") as any)
+        const { data, error } = await supabase.from("product_variants")
           .update({ stock_in: nextStock })
           .eq("id", adjustTarget.id)
           .eq("stock_in", adjustTarget.stockIn)
@@ -286,7 +306,7 @@ function InventoryPage() {
             stock_before: adjustTarget.stockIn,
             stock_after: nextStock,
             reason: reason.trim(),
-          } as any,
+          },
         });
         if (logError) auditMessage = logError.message;
       } catch (auditError) {
@@ -429,8 +449,8 @@ function InventoryPage() {
         <CardContent className="space-y-3">
           {historyError && <p className="text-sm text-destructive">Could not load stock history: {historyError.message}</p>}
           {!historyLoading && history.length === 0 && !historyError && <p className="text-sm text-muted-foreground">No stock movement history yet.</p>}
-          {history.map((entry: any) => {
-            const metadata = (entry.metadata ?? {}) as Record<string, any>;
+          {history.map((entry) => {
+            const metadata = readInventoryHistoryMetadata(entry.metadata);
             const before = metadata.stock_before;
             const after = metadata.stock_after;
             return (
