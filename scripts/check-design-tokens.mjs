@@ -11,7 +11,7 @@ function block(selector) {
 }
 
 function color(theme, name) {
-  const match = theme.match(new RegExp(`--${name}:\s*oklch\\(([^)]+)\\)`));
+  const match = theme.match(new RegExp(`--${name}:\\s*oklch\\(([^)]+)\\)`));
   if (!match) throw new Error(`Missing --${name} OKLCH token`);
   const values = match[1].trim().split(/[\s/]+/).slice(0, 3).map(Number);
   if (values.length !== 3 || values.some((value) => !Number.isFinite(value))) {
