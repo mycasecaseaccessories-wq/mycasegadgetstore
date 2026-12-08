@@ -66,10 +66,17 @@ function Storefront() {
   const [activeBrand, setActiveBrand] = useState("all");
   const [sort, setSort] = useState<SortMode>("featured");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [clientReady, setClientReady] = useState(false);
+
+  useEffect(() => {
+    // Delay browser-only data queries until after hydration so SSR markup
+    // remains identical to the first client render.
+    setClientReady(true);
+  }, []);
 
   const { data: settings } = useQuery({
     queryKey: ["public-settings"],
-    enabled: typeof window !== "undefined",
+    enabled: clientReady,
     queryFn: async () => {
       try {
         return (
@@ -84,7 +91,7 @@ function Storefront() {
 
   const { data: products = [], isLoading } = useQuery({
     queryKey: ["public-products"],
-    enabled: typeof window !== "undefined",
+    enabled: clientReady,
     queryFn: async () => {
       try {
         const { data } = await (supabase.from("products" as any) as any)
