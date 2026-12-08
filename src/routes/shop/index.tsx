@@ -101,73 +101,31 @@ function Storefront() {
     },
   });
 
-  const { data: activeVariants = [], isLoading: variantsLoading } = useQuery({
-    queryKey: ["public-variant-stock"],
-    enabled: typeof window !== "undefined",
-    queryFn: async () => {
-      const { data, error } = await (supabase.from("product_variants" as any) as any)
-        .select("product_id, stock_in, sold_qty, reserved_qty, status")
-        .eq("status", "ACTIVE");
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        product_id: string;
-        stock_in: number | null;
-        sold_qty: number | null;
-        reserved_qty: number | null;
-        status: string;
-      }>;
-    },
-  });
+  // Published active products remain discoverable even when temporarily out of stock.
+  // ProductCard communicates availability and disables in-stock checkout as needed.
+  const storefrontProducts = products;
 
-  const inStockProducts = useMemo(() => {
-    if (variantsLoading) return [];
-    const variantsByProduct = new Map<string, typeof activeVariants>();
-    for (const variant of activeVariants) {
-      const current = variantsByProduct.get(variant.product_id) ?? [];
-      current.push(variant);
-      variantsByProduct.set(variant.product_id, current);
-    }
-    return products.filter((product) => {
-      const productVariants = variantsByProduct.get(product.id) ?? [];
-      if (productVariants.length > 0) {
-        return productVariants.some(
-          (variant) =>
-            Number(variant.stock_in ?? 0) -
-              Number(variant.sold_qty ?? 0) -
-              Number(variant.reserved_qty ?? 0) >
-            0,
-        );
-      }
-      return (
-        Number(product.stock_in ?? 0) -
-          Number(product.sold_qty ?? 0) -
-          Number(product.reserved_qty ?? 0) >
-        0
-      );
-    });
-  }, [activeVariants, products, variantsLoading]);
-
-  const categories = useMemo(() => uniqueValues(inStockProducts, "category"), [inStockProducts]);
-  const brands = useMemo(() => uniqueValues(inStockProducts, "brand"), [inStockProducts]);
+  const categories = useMemo(() => uniqueValues(storefrontProducts, "category"), [storefrontProducts]);
+  const brands = useMemo(() => uniqueValues(storefrontProducts, "brand"), [storefrontProducts]);
   const categoryCards = useMemo(
     () =>
       categories.slice(0, 8).map((name) => ({
         name,
-        product: inStockProducts.find((product) => product.category === name),
+        product: storefrontProducts.find((product) => product.category === name),
       })),
-    [categories, inStockProducts],
+    [categories, storefrontProducts],
   );
-  const newArrivals = useMemo(() => inStockProducts.slice(0, 8), [inStockProducts]);
+  const newArrivals = useMemo(() => storefrontProducts.slice(0, 8), [storefrontProducts]);
   const bestSellers = useMemo(
     () =>
-      [...inStockProducts]
+      [...storefrontProducts]
         .sort((a, b) => stockValue(b) - stockValue(a) + (b.sold_qty ?? 0) - (a.sold_qty ?? 0))
         .slice(0, 8),
-    [inStockProducts],
+    [storefrontProducts],
   );
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const result = inStockProducts.filter((product) => {
+    const result = storefrontProducts.filter((product) => {
       const matchesQuery =
         !query ||
         [product.name, product.brand, product.category]
@@ -186,7 +144,7 @@ function Storefront() {
     if (sort === "newest")
       return [...result].sort((a, b) => b.created_at.localeCompare(a.created_at));
     return result;
-  }, [inStockProducts, search, activeCategory, activeBrand, sort]);
+  }, [storefrontProducts, search, activeCategory, activeBrand, sort]);
   const hasFilters =
     Boolean(search) || activeCategory !== "all" || activeBrand !== "all" || sort !== "featured";
 
