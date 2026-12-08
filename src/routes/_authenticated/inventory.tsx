@@ -315,6 +315,24 @@ function InventoryPage() {
         </CardContent></Card>
       )}
 
+      {(stats.low > 0 || stats.out > 0) && (
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="h-4 w-4 text-amber-600" />Stock alerts</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {rows.filter((row) => row.state !== "ok").slice(0, 8).map((row) => (
+              <div key={`alert:${row.type}:${row.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{row.name}</p>
+                  <p className="text-xs text-muted-foreground">{row.detail} · Available {row.available} · Threshold {row.threshold}</p>
+                </div>
+                <Badge variant="outline" className={row.state === "out" ? "bg-red-500/10 text-red-600" : "bg-amber-500/10 text-amber-600"}>{row.state === "out" ? "Out of stock" : "Low stock"}</Badge>
+              </div>
+            ))}
+            {rows.filter((row) => row.state !== "ok").length > 8 && <p className="text-xs text-muted-foreground">Showing the first 8 alerts. Use the stock filters below to view the full list.</p>}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardContent className="flex flex-wrap items-center gap-2 p-4">
           <div className="relative min-w-[200px] max-w-sm flex-1">
