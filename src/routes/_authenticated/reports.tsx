@@ -456,14 +456,16 @@ function ReportsPage() {
     return Array.from(map.entries()).map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
   }, [expenses]);
 
+  const groupSalesByMonth = Boolean(from && to && (new Date(to).getTime() - new Date(from).getTime()) > 60 * 24 * 60 * 60 * 1000);
   const byDay = useMemo(() => {
     const map = new Map<string, number>();
     recognizedSales.forEach((order) => {
-      const date = myanmarDateString(order.completed_at ?? order.created_at);
-      map.set(date, (map.get(date) ?? 0) + Number(order.total ?? 0));
+      const localDate = myanmarDateString(order.completed_at ?? order.created_at);
+      const period = groupSalesByMonth ? localDate.slice(0, 7) : localDate;
+      map.set(period, (map.get(period) ?? 0) + Number(order.total ?? 0));
     });
     return Array.from(map.entries()).sort().map(([date, total]) => ({ date, total }));
-  }, [recognizedSales]);
+  }, [recognizedSales, groupSalesByMonth]);
 
   const reportLoading = ordersLoading || recognizedSalesLoading || purchasesLoading || expensesLoading || paymentsLoading || saleItemsLoading || itemCostsLoading;
   const reportError = ordersError || recognizedSalesError || purchasesError || expensesError || paymentsError || saleItemsError || itemCostsError;
@@ -599,7 +601,7 @@ function ReportsPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle className="text-base">Daily recognized sales</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{groupSalesByMonth ? "Monthly recognized sales" : "Daily recognized sales"}</CardTitle></CardHeader>
           <CardContent>
             {byDay.length ? (
               <div className="space-y-3">
