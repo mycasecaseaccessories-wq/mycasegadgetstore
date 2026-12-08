@@ -32,6 +32,7 @@ function CartPage() {
   const nav = useNavigate();
   const [items, setItems] = useState<CartItem[]>([]);
   const [user, setUser] = useState<any>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -61,6 +62,10 @@ function CartPage() {
         setName(meta.full_name ?? "");
         setPhone(meta.phone ?? "");
       }
+    }).catch(() => {
+      setUser(null);
+    }).finally(() => {
+      setAuthReady(true);
     });
   }, []);
 
@@ -454,7 +459,7 @@ function CartPage() {
                   </div>
                 )}
               </div>
-              <Button size="lg" className="w-full" onClick={checkout} disabled={submitting}>
+              <Button size="lg" className="w-full" onClick={checkout} disabled={submitting || !authReady}>
                 {submitting ? "Placing…" : "Place order"}
               </Button>
             </CardContent>
