@@ -439,6 +439,7 @@ export type Database = {
           product_id?: string
           size?: string | null
           sold_qty?: number
+          reserved_qty?: number
           status?: string
           stock_in?: number
           thb_price?: number | null
@@ -547,6 +548,7 @@ export type Database = {
           product_code?: string | null
           size?: string | null
           sold_qty?: number
+          reserved_qty?: number
           status?: string
           stock_in?: number
           stock_status?: string
