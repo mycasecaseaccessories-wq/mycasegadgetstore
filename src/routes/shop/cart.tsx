@@ -151,7 +151,7 @@ function CartPage() {
         if (error) throw error;
         orderId = data;
       } else {
-        const { data, error } = await supabase.rpc("create_guest_order_with_items", {
+        const { data, error } = await (supabase.rpc as any)("create_guest_order_with_items", {
           p_customer_name: name,
           p_customer_phone: phone,
           p_delivery_note: address,
