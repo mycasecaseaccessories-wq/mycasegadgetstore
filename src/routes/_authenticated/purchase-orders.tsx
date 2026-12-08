@@ -119,7 +119,7 @@ function POPage() {
     queryKey: ["purchase-variants"],
     queryFn: async () => {
       const { data, error } = await (supabase.from("product_variants" as any) as any)
-        .select("id, product_id, name, color, size, status")
+        .select("id, product_id, name, color, size, status, final_sell_mmk, price")
         .eq("status", "ACTIVE")
         .order("name");
       if (error) throw error;
@@ -272,6 +272,12 @@ function POPage() {
     for (const p of products as any[]) m.set(p.id, Number(p.final_sell_mmk ?? 0));
     return m;
   }, [products]);
+
+  const variantSellMap = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const v of variants as any[]) m.set(v.id, Number(v.final_sell_mmk ?? v.price ?? 0));
+    return m;
+  }, [variants]);
 
   const reset = () => {
     setSupplierId("");
@@ -887,9 +893,11 @@ function POPage() {
                           <td colSpan={9} className="px-4 py-3">
                             <div className="space-y-1">
                               {(p.items ?? []).map((it: any) => {
-                                const sell = it.product_id
-                                  ? Number(productMap.get(it.product_id) ?? 0)
-                                  : 0;
+                                const sell = it.variant_id
+                                  ? Number(variantSellMap.get(it.variant_id) ?? productMap.get(it.product_id) ?? 0)
+                                  : it.product_id
+                                    ? Number(productMap.get(it.product_id) ?? 0)
+                                    : 0;
                                 const cost = Number(it.landed_unit_cost_mmk ?? it.unit_cost ?? 0);
                                 const margin =
                                   sell > 0 && cost > 0 ? ((sell - cost) / sell) * 100 : null;
