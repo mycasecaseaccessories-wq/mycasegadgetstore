@@ -457,16 +457,23 @@ BEGIN
 
   IF p_direction = 'out' THEN
     IF p_variant_id IS NOT NULL THEN
+      SELECT costed_stock_qty INTO v_costed_qty
+      FROM public.inventory_costs WHERE variant_id = p_variant_id FOR UPDATE;
       UPDATE public.inventory_costs
       SET costed_stock_qty = GREATEST(0, costed_stock_qty - LEAST(costed_stock_qty, p_quantity)),
           updated_at = now()
       WHERE variant_id = p_variant_id;
     ELSE
+      SELECT costed_stock_qty INTO v_costed_qty
+      FROM public.inventory_costs WHERE product_id = p_product_id FOR UPDATE;
       UPDATE public.inventory_costs
       SET costed_stock_qty = GREATEST(0, costed_stock_qty - LEAST(costed_stock_qty, p_quantity)),
           updated_at = now()
       WHERE product_id = p_product_id;
     END IF;
+    v_costed_qty := LEAST(COALESCE(v_costed_qty, 0), p_quantity);
+  ELSE
+    v_costed_qty := 0;
   END IF;
 
   v_user_name := NULLIF(auth.jwt() ->> 'email', '');
