@@ -306,8 +306,9 @@ function InventoryPage() {
       </div>
 
       {(productsError || variantsError) && (
-        <Card><CardContent className="p-4 text-sm text-destructive">
-          Could not load inventory: {(productsError || variantsError) instanceof Error ? (productsError || variantsError as Error).message : "Unknown error"}
+        <Card><CardContent className="space-y-1 p-4 text-sm text-destructive">
+          {productsError && <p>Could not load products: {productsError.message}</p>}
+          {variantsError && <p>Could not load variants: {variantsError.message}</p>}
         </CardContent></Card>
       )}
 
