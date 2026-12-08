@@ -12,8 +12,8 @@ Phase 4 full-flow verification and Phase 5 production readiness. Production has 
 - Production direct API execution is denied for trigger-only functions reviewed in Phase 2; their owning triggers remain attached.
 - Production `get_active_sale_for_item` is SECURITY INVOKER.
 - Production guest checkout and guest payment capability RPCs retain their required anon access; member checkout remains authenticated-only.
-- CI run `48116733178` passed: production dependency audit, TypeScript, ESLint, and production build. `npm audit --omit=dev` reported zero vulnerabilities.
-- Vercel Preview deployment `dpl_8yjQTnBKoK8GHL2991n3xDSFBEFM` is READY on commit `bcf6f710f51eabcc10f60ae98887139f9971c166`. Production remains on `main`.
+- Latest CI run `48121315841` passed: production dependency audit, TypeScript, ESLint, and production build. `npm audit --omit=dev` reported zero vulnerabilities.
+- Vercel Preview deployment `dpl_HGMuBweFacZbph1GD2JYr7XrsLzF` is READY on commit `290b5288366162a7230a4f68a756efce94568ca4`. Production remains on `main`.
 - TEST inventory receipt trigger flow passed a rollback-only SQL integration probe: receipt increased stock by the expected quantity inside the transaction and wrote one activity log; the deliberate rollback left zero QA rows, zero QA logs, and the product stock unchanged at 5.
 - Production now has the Phase B inventory receipt activity trigger and the narrowly scoped staff-read-inventory activity policy. A rollback-only Production probe confirmed stock-in and one accurate inventory activity record; after rollback, no QA receipt/log rows remained and product stock was unchanged.
 - Latest Preview deployment `dpl_HGMuBweFacZbph1GD2JYr7XrsLzF` reached READY on commit `290b5288366162a7230a4f68a756efce94568ca4`. Browser QA returned HTTP 200 for storefront, product detail, cart, and tracking routes; no React hydration errors or HTTP errors remained on Preview.
