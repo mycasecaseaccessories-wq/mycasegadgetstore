@@ -247,37 +247,38 @@ function InventoryPage() {
         throw new Error("Stock changed elsewhere. Refresh the inventory and try again.");
       }
 
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      const user = authData.user;
-      if (!user) throw new Error("Your session expired. Sign in again to record the adjustment.");
+      let auditMessage: string | null = null;
+      try {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        const user = authData.user;
+        if (!user) throw new Error("Your session expired before the audit entry could be saved.");
 
-      const { error: logError } = await supabase.from("activity_logs").insert({
-        user_id: user.id,
-        user_name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : user.email ?? null,
-        action: "inventory.adjust",
-        entity_type: "inventory",
-        entity_id: adjustTarget.id,
-        summary: `${adjustType === "in" ? "Stock in" : "Stock out"} · ${adjustTarget.name} · ${qty} units`,
-        metadata: {
-          source: "manual_adjustment",
-          target_type: adjustTarget.type,
-          product_id: adjustTarget.type === "product" ? adjustTarget.id : adjustTarget.productId,
-          variant_id: adjustTarget.type === "variant" ? adjustTarget.id : null,
-          product_name: adjustTarget.name,
-          variant_detail: adjustTarget.detail,
-          direction: adjustType,
-          quantity: qty,
-          delta,
-          stock_before: adjustTarget.stockIn,
-          stock_after: nextStock,
-          reason: reason.trim(),
-        } as any,
-      });
-      if (logError) {
-        toast.warning("Stock updated, but the audit log could not be saved. Please report this to an administrator.");
-      } else {
-        toast.success("Stock updated and adjustment recorded.");
+        const { error: logError } = await supabase.from("activity_logs").insert({
+          user_id: user.id,
+          user_name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : user.email ?? null,
+          action: "inventory.adjust",
+          entity_type: "inventory",
+          entity_id: adjustTarget.id,
+          summary: `${adjustType === "in" ? "Stock in" : "Stock out"} · ${adjustTarget.name} · ${qty} units`,
+          metadata: {
+            source: "manual_adjustment",
+            target_type: adjustTarget.type,
+            product_id: adjustTarget.type === "product" ? adjustTarget.id : adjustTarget.productId,
+            variant_id: adjustTarget.type === "variant" ? adjustTarget.id : null,
+            product_name: adjustTarget.name,
+            variant_detail: adjustTarget.detail,
+            direction: adjustType,
+            quantity: qty,
+            delta,
+            stock_before: adjustTarget.stockIn,
+            stock_after: nextStock,
+            reason: reason.trim(),
+          } as any,
+        });
+        if (logError) auditMessage = logError.message;
+      } catch (auditError) {
+        auditMessage = auditError instanceof Error ? auditError.message : "Audit logging failed.";
       }
 
       await Promise.all([
@@ -287,6 +288,11 @@ function InventoryPage() {
         qc.invalidateQueries({ queryKey: ["products"] }),
         qc.invalidateQueries({ queryKey: ["variants"] }),
       ]);
+      if (auditMessage) {
+        toast.warning(`Stock was updated, but its history entry failed: ${auditMessage}`);
+      } else {
+        toast.success("Stock updated and adjustment recorded.");
+      }
       setAdjustTarget(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update stock.");
