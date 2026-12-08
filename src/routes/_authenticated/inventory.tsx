@@ -390,7 +390,7 @@ function InventoryPage() {
           {historyError && <p className="text-sm text-destructive">Could not load stock history: {historyError.message}</p>}
           {!historyLoading && history.length === 0 && !historyError && <p className="text-sm text-muted-foreground">No stock movement history yet.</p>}
           {history.map((entry: any) => {
-            const metadata = entry.metadata ?? {};
+            const metadata = (entry.metadata ?? {}) as Record<string, any>;
             const before = metadata.stock_before;
             const after = metadata.stock_after;
             return (
