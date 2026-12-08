@@ -245,73 +245,22 @@ function InventoryPage() {
       toast.error(error instanceof Error ? error.message : "Invalid stock adjustment.");
       return;
     }
-    const { delta, nextStock } = adjustment;
+    void adjustment;
 
     setSaving(true);
     try {
-      let result: { id: string; stock_in: number } | null = null;
-      if (adjustTarget.type === "product") {
-        const { data, error } = await supabase
-          .from("products")
-          .update({ stock_in: nextStock })
-          .eq("id", adjustTarget.id)
-          .eq("stock_in", adjustTarget.stockIn)
-          .eq("sold_qty", adjustTarget.sold)
-          .eq("reserved_qty", adjustTarget.reserved)
-          .select("id, stock_in")
-          .maybeSingle();
-        if (error) throw error;
-        result = data;
-      } else {
-        const { data, error } = await supabase.from("product_variants")
-          .update({ stock_in: nextStock })
-          .eq("id", adjustTarget.id)
-          .eq("stock_in", adjustTarget.stockIn)
-          .eq("sold_qty", adjustTarget.sold)
-          .eq("reserved_qty", adjustTarget.reserved)
-          .select("id, stock_in")
-          .maybeSingle();
-        if (error) throw error;
-        result = data;
-      }
-
-      if (!result) {
-        throw new Error("Stock changed elsewhere. Refresh the inventory and try again.");
-      }
-
-      let auditMessage: string | null = null;
-      try {
-        const { data: authData, error: authError } = await supabase.auth.getUser();
-        if (authError) throw authError;
-        const user = authData.user;
-        if (!user) throw new Error("Your session expired before the audit entry could be saved.");
-
-        const { error: logError } = await supabase.from("activity_logs").insert({
-          user_id: user.id,
-          user_name: typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : user.email ?? null,
-          action: "inventory.adjust",
-          entity_type: "inventory",
-          entity_id: adjustTarget.id,
-          summary: `${adjustType === "in" ? "Stock in" : "Stock out"} · ${adjustTarget.name} · ${qty} units`,
-          metadata: {
-            source: "manual_adjustment",
-            target_type: adjustTarget.type,
-            product_id: adjustTarget.type === "product" ? adjustTarget.id : adjustTarget.productId,
-            variant_id: adjustTarget.type === "variant" ? adjustTarget.id : null,
-            product_name: adjustTarget.name,
-            variant_detail: adjustTarget.detail,
-            direction: adjustType,
-            quantity: qty,
-            delta,
-            stock_before: adjustTarget.stockIn,
-            stock_after: nextStock,
-            reason: reason.trim(),
-          },
-        });
-        if (logError) auditMessage = logError.message;
-      } catch (auditError) {
-        auditMessage = auditError instanceof Error ? auditError.message : "Audit logging failed.";
-      }
+      const { data: adjustmentResult, error: adjustmentError } = await supabase.rpc("adjust_inventory_stock", {
+        p_product_id: adjustTarget.type === "product" ? adjustTarget.id : null,
+        p_variant_id: adjustTarget.type === "variant" ? adjustTarget.id : null,
+        p_expected_stock_in: adjustTarget.stockIn,
+        p_expected_sold_qty: adjustTarget.sold,
+        p_expected_reserved_qty: adjustTarget.reserved,
+        p_direction: adjustType,
+        p_quantity: qty,
+        p_reason: reason.trim(),
+      });
+      if (adjustmentError) throw adjustmentError;
+      if (!adjustmentResult) throw new Error("Stock adjustment was not confirmed by the database.");
 
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["inventory-products"] }),
@@ -320,11 +269,7 @@ function InventoryPage() {
         qc.invalidateQueries({ queryKey: ["products"] }),
         qc.invalidateQueries({ queryKey: ["variants"] }),
       ]);
-      if (auditMessage) {
-        toast.warning(`Stock was updated, but its history entry failed: ${auditMessage}`);
-      } else {
-        toast.success("Stock updated and adjustment recorded.");
-      }
+      toast.success("Stock updated and adjustment recorded.");
       setAdjustTarget(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update stock.");
