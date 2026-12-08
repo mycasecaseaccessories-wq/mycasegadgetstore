@@ -70,19 +70,11 @@ function ExpensesPage() {
     },
   });
 
-  const { data: revenue = 0 } = useQuery({
-    queryKey: ["revenue-total"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("orders")
-        .select("total, status")
-        .neq("status", "cancelled");
-      return (data ?? []).reduce((s, o) => s + Number(o.total), 0);
-    },
-  });
-
-  const totalExpense = expenses.reduce((s, e) => s + Number(e.amount), 0);
-  const profit = revenue - totalExpense;
+  const totalExpense = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const monthExpense = expenses
+    .filter((expense) => expense.spent_at.startsWith(currentMonth))
+    .reduce((sum, expense) => sum + Number(expense.amount), 0);
 
   const byCat = expenses.reduce<Record<string, number>>((acc, e) => {
     acc[e.category] = (acc[e.category] ?? 0) + Number(e.amount);
@@ -126,24 +118,20 @@ function ExpensesPage() {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Revenue</p>
-            <p className="mt-1 text-xl font-bold text-green-600">{formatKS(revenue)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Expenses</p>
+            <p className="text-xs text-muted-foreground">All recorded expenses</p>
             <p className="mt-1 text-xl font-bold text-red-600">{formatKS(totalExpense)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Net Profit</p>
-            <p
-              className={`mt-1 text-xl font-bold ${profit >= 0 ? "text-primary" : "text-red-600"}`}
-            >
-              {formatKS(profit)}
-            </p>
+            <p className="text-xs text-muted-foreground">This month</p>
+            <p className="mt-1 text-xl font-bold">{formatKS(monthExpense)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Expense entries</p>
+            <p className="mt-1 text-xl font-bold">{expenses.length.toLocaleString()}</p>
           </CardContent>
         </Card>
       </div>
