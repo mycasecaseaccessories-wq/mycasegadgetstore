@@ -288,7 +288,7 @@ function InventoryPage() {
         <Stat label="Reserved" value={String(stats.reserved)} icon={<Warehouse className="h-4 w-4" />} />
         <Stat label="Low stock" value={String(stats.low)} accent="text-amber-600" icon={<AlertTriangle className="h-4 w-4" />} />
         <Stat label="Out of stock" value={String(stats.out)} accent="text-red-600" />
-        <Stat label="Stock value" value={formatKS(stats.stockValue)} />
+        <Stat label="Retail stock value" value={formatKS(stats.stockValue)} />
       </div>
 
       {(productsError || variantsError) && (
