@@ -110,6 +110,15 @@ function localDate(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
+function myanmarDateString(value: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Yangon",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
+}
+
 function myanmarStart(date: string) {
   return new Date(`${date}T00:00:00+06:30`).toISOString();
 }
@@ -433,7 +442,7 @@ function ReportsPage() {
   const byDay = useMemo(() => {
     const map = new Map<string, number>();
     orders.filter((order) => order.status === "completed").forEach((order) => {
-      const date = order.created_at.slice(0, 10);
+      const date = myanmarDateString(order.created_at);
       map.set(date, (map.get(date) ?? 0) + Number(order.total ?? 0));
     });
     return Array.from(map.entries()).sort().map(([date, total]) => ({ date, total }));
@@ -611,7 +620,7 @@ function ReportsPage() {
             {receivableError && <p className="text-sm text-destructive">{receivableError.message}</p>}
             {receivableOrders.slice(0, 8).map((row, index) => (
               <div key={`${row.order_no}-${index}`} className="flex items-center justify-between gap-3 border-b pb-2 text-sm last:border-0">
-                <div className="min-w-0"><p className="truncate font-medium">{row.customer_name || "Guest customer"}</p><p className="text-xs text-muted-foreground">#{row.order_no} · {row.created_at.slice(0, 10)}</p></div>
+                <div className="min-w-0"><p className="truncate font-medium">{row.customer_name || "Guest customer"}</p><p className="text-xs text-muted-foreground">#{row.order_no} · {myanmarDateString(row.created_at)}</p></div>
                 <span className="shrink-0 font-semibold text-amber-600">{formatKS(Number(row.balance_amount))}</span>
               </div>
             ))}
