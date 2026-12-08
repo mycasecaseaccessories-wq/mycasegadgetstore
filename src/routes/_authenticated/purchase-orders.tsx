@@ -891,7 +891,7 @@ function POPage() {
                                 const sell = it.product_id
                                   ? Number(productMap.get(it.product_id) ?? 0)
                                   : 0;
-                                const cost = Number(it.unit_cost ?? 0);
+                                const cost = Number(it.landed_unit_cost_mmk ?? it.unit_cost ?? 0);
                                 const margin =
                                   sell > 0 && cost > 0 ? ((sell - cost) / cost) * 100 : null;
                                 return (
