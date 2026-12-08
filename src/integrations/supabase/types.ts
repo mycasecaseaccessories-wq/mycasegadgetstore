@@ -119,6 +119,66 @@ export type Database = {
         }
         Relationships: []
       }
+      inventory_costs: {
+        Row: {
+          id: string
+          product_id: string | null
+          variant_id: string | null
+          average_cost_mmk: number | null
+          costed_stock_qty: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          product_id?: string | null
+          variant_id?: string | null
+          average_cost_mmk?: number | null
+          costed_stock_qty?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          product_id?: string | null
+          variant_id?: string | null
+          average_cost_mmk?: number | null
+          costed_stock_qty?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      order_item_costs: {
+        Row: {
+          order_item_id: string
+          unit_cost_mmk: number | null
+          costed_quantity: number
+          line_cost_mmk: number
+          cost_status: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          order_item_id: string
+          unit_cost_mmk?: number | null
+          costed_quantity?: number
+          line_cost_mmk?: number
+          cost_status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          order_item_id?: string
+          unit_cost_mmk?: number | null
+          costed_quantity?: number
+          line_cost_mmk?: number
+          cost_status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       loyalty_balances: {
         Row: {
           created_at: string
@@ -588,6 +648,7 @@ export type Database = {
           created_at: string
           id: string
           line_total: number
+          landed_unit_cost_mmk: number | null
           po_id: string
           product_id: string | null
           product_name: string
@@ -604,6 +665,7 @@ export type Database = {
           created_at?: string
           id?: string
           line_total?: number
+          landed_unit_cost_mmk?: number | null
           po_id: string
           product_id?: string | null
           product_name: string
@@ -620,6 +682,7 @@ export type Database = {
           created_at?: string
           id?: string
           line_total?: number
+          landed_unit_cost_mmk?: number | null
           po_id?: string
           product_id?: string | null
           product_name?: string
@@ -915,6 +978,27 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      adjust_inventory_stock: {
+        Args: {
+          p_product_id: string | null
+          p_variant_id: string | null
+          p_expected_stock_in: number
+          p_expected_sold_qty: number
+          p_expected_reserved_qty: number
+          p_direction: string
+          p_quantity: number
+          p_reason: string
+        }
+        Returns: Json
+      }
+      set_opening_inventory_cost: {
+        Args: {
+          p_product_id: string | null
+          p_variant_id: string | null
+          p_unit_cost_mmk: number
+        }
+        Returns: number
+      }
       create_order_with_items: {
         Args: {
           p_customer_name: string
