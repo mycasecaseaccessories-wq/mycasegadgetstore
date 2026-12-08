@@ -753,6 +753,36 @@ export type Database = {
           },
         ]
       }
+      purchase_order_payments: {
+        Row: {
+          id: string
+          purchase_order_id: string
+          amount: number
+          paid_at: string
+          note: string | null
+          recorded_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          purchase_order_id: string
+          amount: number
+          paid_at?: string
+          note?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          purchase_order_id?: string
+          amount?: number
+          paid_at?: string
+          note?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       purchase_orders: {
         Row: {
           cargo_fee: number
@@ -1032,6 +1062,15 @@ export type Database = {
           p_reason: string
         }
         Returns: Json
+      }
+      record_purchase_order_payment: {
+        Args: {
+          p_purchase_order_id: string
+          p_amount: number
+          p_paid_at: string
+          p_note?: string | null
+        }
+        Returns: string
       }
       set_opening_inventory_cost: {
         Args: {
