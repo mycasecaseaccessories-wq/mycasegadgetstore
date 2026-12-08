@@ -38,7 +38,6 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/_authenticated/purchase-orders")({ component: POPage });
 
 type CargoStatus = "ordered" | "in_transit" | "arrived";
-type PaymentStatus = "unpaid" | "partial" | "paid";
 type Item = {
   product_id?: string | null;
   variant_id?: string | null;
@@ -893,7 +892,7 @@ function POPage() {
                                   : 0;
                                 const cost = Number(it.landed_unit_cost_mmk ?? it.unit_cost ?? 0);
                                 const margin =
-                                  sell > 0 && cost > 0 ? ((sell - cost) / cost) * 100 : null;
+                                  sell > 0 && cost > 0 ? ((sell - cost) / sell) * 100 : null;
                                 return (
                                   <div
                                     key={it.id}
