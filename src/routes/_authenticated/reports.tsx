@@ -43,6 +43,7 @@ type Order = {
   payment_status: string;
   delivery_status: string;
   created_at: string;
+  completed_at: string | null;
 };
 
 type Purchase = {
@@ -152,11 +153,27 @@ function ReportsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
-        .select("id, order_no, customer_name, customer_phone, order_source, total, extra_fee, balance_amount, deposit_paid, status, payment_status, delivery_status, created_at")
+        .select("id, order_no, customer_name, customer_phone, order_source, total, extra_fee, balance_amount, deposit_paid, status, payment_status, delivery_status, created_at, completed_at")
         .gte("created_at", rangeStart)
         .lt("created_at", rangeEnd)
         .neq("status", "cancelled")
         .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Order[];
+    },
+  });
+
+  const { data: recognizedSales = [], isLoading: recognizedSalesLoading, error: recognizedSalesError } = useQuery({
+    queryKey: ["accounting-recognized-sales", from, to],
+    enabled: queryEnabled,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id, order_no, customer_name, customer_phone, order_source, total, extra_fee, balance_amount, deposit_paid, status, payment_status, delivery_status, created_at, completed_at")
+        .eq("status", "completed")
+        .gte("completed_at", rangeStart)
+        .lt("completed_at", rangeEnd)
+        .order("completed_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Order[];
     },
@@ -233,8 +250,8 @@ function ReportsPage() {
   });
 
   const completedOrderIds = useMemo(
-    () => orders.filter((order) => order.status === "completed").map((order) => order.id),
-    [orders],
+    () => recognizedSales.map((order) => order.id),
+    [recognizedSales],
   );
 
   const { data: saleItems = [], isLoading: saleItemsLoading, error: saleItemsError } = useQuery({
@@ -360,7 +377,7 @@ function ReportsPage() {
   );
 
   const metrics = useMemo(() => {
-    const completedOrders = orders.filter((order) => order.status === "completed");
+    const completedOrders = recognizedSales;
     const bookedSales = orders.reduce((sum, order) => sum + Number(order.total ?? 0), 0);
     const sales = completedOrders.reduce((sum, order) => sum + Number(order.total ?? 0), 0);
     const cogs = itemCosts.reduce((sum, cost) => sum + Number(cost.line_cost_mmk ?? 0), 0);
@@ -401,7 +418,7 @@ function ReportsPage() {
       incompleteLines,
       costComplete: incompleteLines === 0,
     };
-  }, [orders, itemCosts, expenses, purchases, payments, receivableOrders, payableOrders, inventoryCosts, costSetupRows, saleItems, costByItemId]);
+  }, [orders, recognizedSales, itemCosts, expenses, purchases, payments, receivableOrders, payableOrders, inventoryCosts, costSetupRows, saleItems, costByItemId]);
 
   const customerHistory = useMemo(() => {
     const map = new Map<string, { name: string; phone: string; orders: number; total: number; paid: number; balance: number }>();
@@ -441,15 +458,15 @@ function ReportsPage() {
 
   const byDay = useMemo(() => {
     const map = new Map<string, number>();
-    orders.filter((order) => order.status === "completed").forEach((order) => {
-      const date = myanmarDateString(order.created_at);
+    recognizedSales.forEach((order) => {
+      const date = myanmarDateString(order.completed_at ?? order.created_at);
       map.set(date, (map.get(date) ?? 0) + Number(order.total ?? 0));
     });
     return Array.from(map.entries()).sort().map(([date, total]) => ({ date, total }));
-  }, [orders]);
+  }, [recognizedSales]);
 
-  const reportLoading = ordersLoading || purchasesLoading || expensesLoading || paymentsLoading || saleItemsLoading || itemCostsLoading;
-  const reportError = ordersError || purchasesError || expensesError || paymentsError || saleItemsError || itemCostsError;
+  const reportLoading = ordersLoading || recognizedSalesLoading || purchasesLoading || expensesLoading || paymentsLoading || saleItemsLoading || itemCostsLoading;
+  const reportError = ordersError || recognizedSalesError || purchasesError || expensesError || paymentsError || saleItemsError || itemCostsError;
   const costSetupError = stockProductsError || stockVariantsError || inventoryCostsError;
 
   const setPeriod = (period: "today" | "month" | "year" | "30days") => {
@@ -494,11 +511,12 @@ function ReportsPage() {
   const exportCsv = () => {
     const rows: unknown[][] = [
       ["Section", "Reference", "Party", "Status", "Amount (MMK)", "COGS (MMK)", "Date"],
-      ...orders.map((order) => {
+      ...recognizedSales.map((order) => {
         const relatedItems = saleItems.filter((item) => item.order_id === order.id);
         const cogs = relatedItems.reduce((sum, item) => sum + Number(costByItemId.get(item.id)?.line_cost_mmk ?? 0), 0);
-        return ["SALE", order.order_no, order.customer_name, order.status, order.total, cogs, order.created_at];
+        return ["RECOGNIZED SALE", order.order_no, order.customer_name, order.status, order.total, cogs, order.completed_at ?? order.created_at];
       }),
+      ...orders.map((order) => ["ORDER BOOKING", order.order_no, order.customer_name, order.status, order.total, "", order.created_at]),
       ...purchases.map((purchase) => ["PURCHASE", purchase.po_no, purchase.supplier_name, purchase.payment_status, purchase.total, "", purchase.ordered_at]),
       ...expenses.map((expense) => ["EXPENSE", expense.category, expense.note, "paid", expense.amount, "", expense.spent_at]),
       ["SUMMARY", "", "", metrics.costComplete ? "Complete COGS" : "Incomplete COGS", metrics.sales, metrics.cogs, `${from} to ${to}`],
