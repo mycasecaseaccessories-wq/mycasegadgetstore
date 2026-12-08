@@ -77,8 +77,7 @@ function BackupPage() {
         const pageSize = 1000;
 
         while (true) {
-          const { data, error } = await supabase
-            .from(table)
+          const { data, error } = await (supabase.from(table as any) as any)
             .select("*")
             .range(offset, offset + pageSize - 1);
           if (error) throw new Error(`${table}: ${error.message}`);
