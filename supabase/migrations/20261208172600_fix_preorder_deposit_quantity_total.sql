@@ -1,6 +1,6 @@
 -- Correct preorder deposit aggregation for multi-quantity order lines.
 -- deposit_required is a per-unit amount, so total required deposit multiplies by quantity.
-CREATE OR REPLACE FUNCTION public.finalize_order_payment_details(p_order_id uuid, p_payment_method_id uuid, p_guest_capability text)
+CREATE OR REPLACE FUNCTION public.finalize_order_payment_details(p_order_id uuid, p_payment_method_id uuid DEFAULT NULL::uuid, p_guest_capability text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
