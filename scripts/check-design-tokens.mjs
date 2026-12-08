@@ -65,6 +65,7 @@ const themes = [
 const checks = [
   ["body text", "foreground", "background", 4.5],
   ["primary button text", "primary-foreground", "primary", 4.5],
+  ["accent text", "accent-foreground", "accent", 4.5],
   ["muted text", "muted-foreground", "background", 4.5],
   ["sidebar text", "sidebar-foreground", "sidebar", 4.5],
 ];
@@ -77,10 +78,15 @@ for (const theme of themes) {
     console.log(`${passed ? "PASS" : "FAIL"} ${theme.name} ${label}: ${ratio.toFixed(2)}:1 (minimum ${minimum}:1)`);
     if (!passed) failures += 1;
   }
-  const hue = color(theme.tokens, "primary")[2];
-  const isGold = hue >= 65 && hue <= 95;
-  console.log(`${isGold ? "PASS" : "FAIL"} ${theme.name} primary hue is warm gold: ${hue}°`);
-  if (!isGold) failures += 1;
+  const primaryHue = color(theme.tokens, "primary")[2];
+  const isPurple = primaryHue >= 255 && primaryHue <= 300;
+  console.log(`${isPurple ? "PASS" : "FAIL"} ${theme.name} primary hue is MY CASE purple: ${primaryHue}°`);
+  if (!isPurple) failures += 1;
+
+  const accentHue = color(theme.tokens, "accent")[2];
+  const isBlue = accentHue >= 220 && accentHue <= 255;
+  console.log(`${isBlue ? "PASS" : "FAIL"} ${theme.name} accent hue is MY CASE blue: ${accentHue}°`);
+  if (!isBlue) failures += 1;
 }
 
 if (failures > 0) {
