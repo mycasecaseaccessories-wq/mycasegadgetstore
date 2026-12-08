@@ -79,7 +79,7 @@ type InventoryRow = {
 
 type AdjustmentTarget = Pick<
   InventoryRow,
-  "id" | "type" | "name" | "detail" | "stockIn" | "sold" | "reserved" | "available"
+  "id" | "type" | "productId" | "name" | "detail" | "stockIn" | "sold" | "reserved" | "available"
 >;
 
 function InventoryPage() {
