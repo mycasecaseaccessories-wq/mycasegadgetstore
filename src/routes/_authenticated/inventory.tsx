@@ -228,6 +228,8 @@ function InventoryPage() {
           .update({ stock_in: nextStock })
           .eq("id", adjustTarget.id)
           .eq("stock_in", adjustTarget.stockIn)
+          .eq("sold_qty", adjustTarget.sold)
+          .eq("reserved_qty", adjustTarget.reserved)
           .select("id, stock_in")
           .maybeSingle();
         if (error) throw error;
@@ -237,6 +239,8 @@ function InventoryPage() {
           .update({ stock_in: nextStock })
           .eq("id", adjustTarget.id)
           .eq("stock_in", adjustTarget.stockIn)
+          .eq("sold_qty", adjustTarget.sold)
+          .eq("reserved_qty", adjustTarget.reserved)
           .select("id, stock_in")
           .maybeSingle();
         if (error) throw error;
