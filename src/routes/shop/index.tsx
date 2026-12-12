@@ -203,11 +203,11 @@ function Storefront() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f8f6] text-[#18211f] dark:bg-background dark:text-foreground">
-      <div className="border-b border-[#dfe6e1] bg-[#18211f] px-4 py-2 text-center text-[11px] font-medium tracking-[0.16em] text-white/80">
+    <div className="min-h-screen bg-background text-[var(--brand-navy)] dark:bg-background dark:text-foreground">
+      <div className="border-b border-border bg-[var(--brand-navy)] px-4 py-2 text-center text-[11px] font-medium tracking-[0.16em] text-white/80">
         AUTHENTIC GADGETS · CLEAR MMK PRICING · EASY SHOPPING
       </div>
-      <header className="sticky top-0 z-30 border-b border-[#dfe6e1] bg-[#f7f8f6]/95 backdrop-blur dark:bg-background/95">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur dark:bg-background/95">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4 lg:px-8">
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>
@@ -249,7 +249,7 @@ function Storefront() {
                 className="h-9 w-9 rounded-md object-cover"
               />
             ) : (
-              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[#b8e7d0] text-sm font-black text-[#18211f]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[image:var(--brand-gradient)] text-sm font-black text-white shadow-sm">
                 MC
               </span>
             )}
@@ -259,14 +259,14 @@ function Storefront() {
             className="hidden items-center gap-5 pl-8 text-sm font-medium lg:flex"
             aria-label="Main navigation"
           >
-            <button onClick={() => chooseCategory("all")} className="hover:text-[#247a62]">
+            <button onClick={() => chooseCategory("all")} className="hover:text-primary">
               Shop
             </button>
             {categories.slice(0, 6).map((category) => (
               <button
                 key={category}
                 onClick={() => chooseCategory(category)}
-                className="max-w-24 truncate hover:text-[#247a62]"
+                className="max-w-24 truncate hover:text-primary"
               >
                 {category}
               </button>
@@ -280,13 +280,13 @@ function Storefront() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search gadgets"
                 aria-label="Search products"
-                className="h-9 rounded-full border-[#dfe6e1] bg-white pl-9"
+                className="h-9 rounded-full border-border bg-white pl-9"
               />
             </div>
             <Link
               to="/shop/wishlist"
               aria-label="Wishlist"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#e8f0eb]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
             >
               <Heart className="h-4 w-4" />
             </Link>
@@ -294,7 +294,7 @@ function Storefront() {
             <CartBadge />
           </div>
         </div>
-        <div className="border-t border-[#dfe6e1] px-4 py-2 lg:hidden">
+        <div className="border-t border-border px-4 py-2 lg:hidden">
           <div className="relative mx-auto max-w-7xl">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -302,7 +302,7 @@ function Storefront() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search products, brands"
               aria-label="Search products"
-              className="h-9 rounded-full border-[#dfe6e1] bg-white pl-9"
+              className="h-9 rounded-full border-border bg-white pl-9"
             />
           </div>
         </div>
@@ -311,20 +311,20 @@ function Storefront() {
       <main className="motion-page">
         <section className="motion-hero mx-auto grid max-w-7xl gap-8 px-4 pb-12 pt-10 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:pb-20 lg:pt-16">
           <div className="flex flex-col justify-center">
-            <p className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-[#247a62]">
+            <p className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-primary">
               <Sparkles className="h-4 w-4" /> New season, better essentials
             </p>
             <h1 className="max-w-2xl text-4xl font-black leading-[1.02] tracking-[-0.04em] sm:text-6xl">
               Premium cases & accessories for your everyday.
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-7 text-[#64716b] dark:text-muted-foreground">
+            <p className="mt-5 max-w-lg text-base leading-7 text-muted-foreground dark:text-muted-foreground">
               Discover dependable gadgets, thoughtful protection, and clean essentials selected for
               the way you move.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Button
                 size="lg"
-                className="rounded-full bg-[#18211f] px-6 text-white hover:bg-[#247a62]"
+                className="rounded-full bg-[var(--brand-navy)] px-6 text-white hover:bg-primary"
                 onClick={() =>
                   document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" })
                 }
@@ -335,22 +335,22 @@ function Storefront() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="rounded-full border-[#b8c9bf]"
+                  className="rounded-full border-primary/30"
                   onClick={() => chooseCategory(categories[0])}
                 >
                   {categories[0]}
                 </Button>
               )}
             </div>
-            <div className="mt-9 grid max-w-md grid-cols-3 gap-4 border-t border-[#dfe6e1] pt-5 text-xs text-[#64716b] dark:text-muted-foreground">
+            <div className="mt-9 grid max-w-md grid-cols-3 gap-4 border-t border-border pt-5 text-xs text-muted-foreground dark:text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <Check className="h-4 w-4 text-[#247a62]" /> Live stock
+                <Check className="h-4 w-4 text-primary" /> Live stock
               </span>
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-[#247a62]" /> Clear pricing
+                <ShieldCheck className="h-4 w-4 text-primary" /> Clear pricing
               </span>
               <span className="flex items-center gap-1.5">
-                <Truck className="h-4 w-4 text-[#247a62]" /> Easy checkout
+                <Truck className="h-4 w-4 text-primary" /> Easy checkout
               </span>
             </div>
           </div>
@@ -359,7 +359,7 @@ function Storefront() {
               to="/shop/p/$id"
               params={{ id: newArrivals[0].id }}
               aria-label={`View ${newArrivals[0].name}`}
-              className="motion-hero-art group relative block min-h-[340px] overflow-hidden rounded-[2rem] bg-[#dcece3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#247a62] focus-visible:ring-offset-2 lg:min-h-[500px]"
+              className="motion-hero-art group relative block min-h-[340px] overflow-hidden rounded-[2rem] bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 lg:min-h-[500px]"
             >
               <StorageImage
                 src={newArrivals[0].image_url}
@@ -367,18 +367,18 @@ function Storefront() {
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 fallback={<HeroFallback />}
               />
-              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between rounded-2xl bg-[#18211f]/90 p-4 text-white backdrop-blur">
+              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between rounded-2xl bg-[var(--brand-navy)]/90 p-4 text-white backdrop-blur">
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.18em] text-white/60">
                     Featured arrival
                   </p>
                   <p className="mt-1 line-clamp-1 text-sm font-semibold">{newArrivals[0].name}</p>
                 </div>
-                <ArrowRight className="h-5 w-5 shrink-0 text-[#b8e7d0]" />
+                <ArrowRight className="h-5 w-5 shrink-0 text-accent" />
               </div>
             </Link>
           ) : (
-            <div className="motion-hero-art relative min-h-[340px] overflow-hidden rounded-[2rem] bg-[#dcece3] lg:min-h-[500px]">
+            <div className="motion-hero-art relative min-h-[340px] overflow-hidden rounded-[2rem] bg-muted lg:min-h-[500px]">
               <HeroFallback />
             </div>
           )}
@@ -392,15 +392,15 @@ function Storefront() {
                 <button
                   key={name}
                   onClick={() => chooseCategory(name)}
-                  className="motion-card group relative aspect-[1.2] overflow-hidden rounded-2xl bg-[#e4ece7] text-left"
+                  className="motion-card group relative aspect-[1.2] overflow-hidden rounded-2xl bg-muted text-left"
                 >
                   <StorageImage
                     src={product?.image_url}
                     alt=""
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    fallback={<div className="h-full w-full bg-[#dcece3]" />}
+                    fallback={<div className="h-full w-full bg-muted" />}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#18211f]/80 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[var(--brand-navy)]/80 to-transparent" />
                   <span className="absolute bottom-4 left-4 right-3 text-sm font-bold text-white">
                     {name}
                   </span>
@@ -415,7 +415,7 @@ function Storefront() {
           )}
         </section>
 
-        <section className="motion-section border-y border-[#dfe6e1] bg-white/70 py-12 dark:bg-card/30">
+        <section className="motion-section border-y border-border bg-white/70 py-12 dark:bg-card/30">
           <div className="mx-auto max-w-7xl px-4 lg:px-8">
             <SectionHeading
               eyebrow="Just landed"
@@ -426,7 +426,7 @@ function Storefront() {
                     clearFilters();
                     document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  className="text-sm font-semibold text-[#247a62]"
+                  className="text-sm font-semibold text-primary"
                 >
                   View all <ArrowRight className="ml-1 inline h-4 w-4" />
                 </button>
@@ -442,7 +442,7 @@ function Storefront() {
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#247a62]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
                 The collection
               </p>
               <h2 className="mt-2 text-3xl font-black tracking-[-0.03em]">
@@ -451,7 +451,7 @@ function Storefront() {
             </div>
             <p className="text-sm text-muted-foreground">{filtered.length} products</p>
           </div>
-          <div className="flex items-center justify-between gap-3 border-b border-[#dfe6e1] pb-4">
+          <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
             <div className="hidden items-center gap-2 lg:flex">
               <SlidersHorizontal className="h-4 w-4" />
               <span className="text-sm font-semibold">Filter by</span>
@@ -483,7 +483,7 @@ function Storefront() {
                 <select
                   value={sort}
                   onChange={(event) => setSort(event.target.value as SortMode)}
-                  className="h-9 rounded-full border border-[#dfe6e1] bg-transparent px-3 text-sm"
+                  className="h-9 rounded-full border border-border bg-transparent px-3 text-sm"
                   aria-label="Sort products"
                 >
                   <option value="featured">Featured</option>
@@ -517,7 +517,7 @@ function Storefront() {
         </section>
       </main>
 
-      <footer className="bg-[#18211f] px-4 py-12 text-white lg:px-8">
+      <footer className="bg-[var(--brand-navy)] px-4 py-12 text-white lg:px-8">
         <div className="mx-auto grid max-w-7xl gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <p className="text-lg font-black tracking-[0.22em]">MY CASE</p>
@@ -546,7 +546,7 @@ function Storefront() {
             </p>
             <Link
               to="/shop/wishlist"
-              className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#b8e7d0]"
+              className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent"
             >
               View wishlist <ArrowRight className="h-4 w-4" />
             </Link>
@@ -576,7 +576,7 @@ function ProductCard({ product }: { product: Product }) {
   }, [product.id]);
   return (
     <article className="motion-product group">
-      <div className="relative overflow-hidden rounded-2xl bg-[#e8efea] dark:bg-muted">
+      <div className="relative overflow-hidden rounded-2xl bg-muted dark:bg-muted">
         <Link to="/shop/p/$id" params={{ id: product.id }}>
           <div className="aspect-[0.92] overflow-hidden">
             <StorageImage
@@ -599,16 +599,16 @@ function ProductCard({ product }: { product: Product }) {
           aria-label={
             wished ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`
           }
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#18211f] shadow-sm transition hover:bg-[#b8e7d0]"
+          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[var(--brand-navy)] shadow-sm transition hover:bg-primary/10"
         >
           <Heart className={wished ? "h-4 w-4 fill-current" : "h-4 w-4"} />
         </button>
         {isPreorder ? (
           <Badge className="absolute left-3 top-3 bg-[#7c5a25] text-white">Pre-order</Badge>
         ) : stock <= 0 ? (
-          <Badge className="absolute left-3 top-3 bg-[#18211f] text-white">Out of stock</Badge>
+          <Badge className="absolute left-3 top-3 bg-[var(--brand-navy)] text-white">Out of stock</Badge>
         ) : product.selling_mode === "BOTH" ? (
-          <Badge className="absolute left-3 top-3 bg-[#247a62] text-white">In stock + Pre-order</Badge>
+          <Badge className="absolute left-3 top-3 bg-primary text-white">In stock + Pre-order</Badge>
         ) : null}
         <Button
           size="sm"
@@ -627,7 +627,7 @@ function ProductCard({ product }: { product: Product }) {
             });
             toast.success(isPreorder ? "Pre-order added to cart" : "Added to cart");
           }}
-          className="absolute bottom-3 left-3 right-3 hidden rounded-full bg-white text-[#18211f] shadow-sm hover:bg-[#b8e7d0] sm:flex"
+          className="absolute bottom-3 left-3 right-3 hidden rounded-full bg-white text-[var(--brand-navy)] shadow-sm hover:bg-primary/10 sm:flex"
         >
           {stock > 0 ? (
             <>
@@ -642,7 +642,7 @@ function ProductCard({ product }: { product: Product }) {
         </Button>
       </div>
       <Link to="/shop/p/$id" params={{ id: product.id }} className="block pt-3">
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6b7a72]">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
           {product.brand ?? product.category ?? "MY CASE"}
         </p>
         <h3 className="mt-1 line-clamp-2 min-h-10 text-sm font-semibold leading-5">
@@ -687,7 +687,7 @@ function FilterSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 rounded-full border border-[#dfe6e1] px-3 py-1.5 text-xs">
+    <label className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs">
       <span className="text-muted-foreground">{label}</span>
       <select
         value={value}
@@ -773,7 +773,7 @@ function SectionHeading({
   return (
     <div className="mb-5 flex items-end justify-between gap-4">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#247a62]">{eyebrow}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">{eyebrow}</p>
         <h2 className="mt-2 text-2xl font-black tracking-[-0.03em]">{title}</h2>
       </div>
       {action}
@@ -820,8 +820,8 @@ function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#cbd8cf] px-5 py-16 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e4f2e9] text-[#247a62]">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border px-5 py-16 text-center">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
         <ShoppingBag className="h-5 w-5" />
       </div>
       <h3 className="mt-4 font-bold">{title}</h3>
@@ -845,8 +845,8 @@ function ProductSkeleton() {
 }
 function HeroFallback() {
   return (
-    <div className="flex h-full w-full items-end bg-[#b8e7d0] p-8">
-      <div className="max-w-xs text-5xl font-black leading-none tracking-[-0.06em] text-[#18211f]">
+    <div className="flex h-full w-full items-end bg-primary/10 p-8">
+      <div className="max-w-xs text-5xl font-black leading-none tracking-[-0.06em] text-[var(--brand-navy)]">
         GOOD
         <br />
         GEAR.
