@@ -26,6 +26,7 @@ import { Route as AuthenticatedImportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedLedgerRouteImport } from './routes/_authenticated/ledger'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
+import { Route as AuthenticatedPreordersRouteImport } from './routes/_authenticated/preorders'
 import { Route as AuthenticatedPaymentMethodsRouteImport } from './routes/_authenticated/payment-methods'
 import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
 import { Route as AuthenticatedPurchaseOrdersRouteImport } from './routes/_authenticated/purchase-orders'
@@ -134,6 +135,11 @@ const AuthenticatedLedgerRoute = AuthenticatedLedgerRouteImport.update({
 const AuthenticatedOrdersRoute = AuthenticatedOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedPreordersRoute = AuthenticatedPreordersRouteImport.update({
+  id: '/preorders',
+  path: '/preorders',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedPaymentMethodsRoute =
@@ -278,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/ledger': typeof AuthenticatedLedgerRoute
   '/orders': typeof AuthenticatedOrdersRoute
+  '/preorders': typeof AuthenticatedPreordersRoute
   '/payment-methods': typeof AuthenticatedPaymentMethodsRoute
   '/products': typeof AuthenticatedProductsRoute
   '/purchase-orders': typeof AuthenticatedPurchaseOrdersRoute
@@ -320,6 +327,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/ledger': typeof AuthenticatedLedgerRoute
   '/orders': typeof AuthenticatedOrdersRoute
+  '/preorders': typeof AuthenticatedPreordersRoute
   '/payment-methods': typeof AuthenticatedPaymentMethodsRoute
   '/products': typeof AuthenticatedProductsRoute
   '/purchase-orders': typeof AuthenticatedPurchaseOrdersRoute
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/ledger': typeof AuthenticatedLedgerRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
+  '/_authenticated/preorders': typeof AuthenticatedPreordersRoute
   '/_authenticated/payment-methods': typeof AuthenticatedPaymentMethodsRoute
   '/_authenticated/products': typeof AuthenticatedProductsRoute
   '/_authenticated/purchase-orders': typeof AuthenticatedPurchaseOrdersRoute
@@ -407,6 +416,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/ledger'
     | '/orders'
+    | '/preorders'
     | '/payment-methods'
     | '/products'
     | '/purchase-orders'
@@ -491,6 +501,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inventory'
     | '/_authenticated/ledger'
     | '/_authenticated/orders'
+    | '/_authenticated/preorders'
     | '/_authenticated/payment-methods'
     | '/_authenticated/products'
     | '/_authenticated/purchase-orders'
@@ -652,6 +663,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof AuthenticatedOrdersRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/preorders': {
+      id: '/_authenticated/preorders'
+      path: '/preorders'
+      fullPath: '/preorders'
+      preLoaderRoute: typeof AuthenticatedPreordersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/payment-methods': {
@@ -869,6 +887,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLedgerRoute: typeof AuthenticatedLedgerRoute
   AuthenticatedOrdersRoute: typeof AuthenticatedOrdersRoute
+  AuthenticatedPreordersRoute: typeof AuthenticatedPreordersRoute
   AuthenticatedPaymentMethodsRoute: typeof AuthenticatedPaymentMethodsRoute
   AuthenticatedProductsRoute: typeof AuthenticatedProductsRoute
   AuthenticatedPurchaseOrdersRoute: typeof AuthenticatedPurchaseOrdersRoute
@@ -897,6 +916,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLedgerRoute: AuthenticatedLedgerRoute,
   AuthenticatedOrdersRoute: AuthenticatedOrdersRoute,
+  AuthenticatedPreordersRoute: AuthenticatedPreordersRoute,
   AuthenticatedPaymentMethodsRoute: AuthenticatedPaymentMethodsRoute,
   AuthenticatedProductsRoute: AuthenticatedProductsRoute,
   AuthenticatedPurchaseOrdersRoute: AuthenticatedPurchaseOrdersRoute,
