@@ -63,12 +63,14 @@ function RatesPage() {
 
   useEffect(() => {
     if (latest && !rateInitialized) {
-      setBuyRate(Number(latest.buy_rate));
-      setSellGap(Number(latest.sell_gap));
-      setSource(latest.source);
+      // Always initialize the Rates page with THB, using the latest saved THB rate.
+      const defaultRate = rates.find((rate) => rate.source === "THB");
+      setBuyRate(defaultRate ? Number(defaultRate.buy_rate) : 0);
+      setSellGap(defaultRate ? Number(defaultRate.sell_gap) : 0);
+      setSource("THB");
       setRateInitialized(true);
     }
-  }, [latest, rateInitialized]);
+  }, [latest, rates, rateInitialized]);
 
   const handleSourceChange = (nextSource: string) => {
     setSource(nextSource);
