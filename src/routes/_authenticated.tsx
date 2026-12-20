@@ -23,6 +23,7 @@ const titles: Record<string, string> = {
   "/calculator": "Product Calculator",
   "/orders": "Orders",
   "/preorders": "Preorder Management",
+  "/delivery": "Delivery Management",
   "/sales": "Manual Sales",
   "/vouchers": "Vouchers",
   "/customers": "Customers",
