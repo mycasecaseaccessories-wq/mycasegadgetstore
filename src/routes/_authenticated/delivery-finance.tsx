@@ -252,7 +252,8 @@ function DeliveryFinancePage() {
       <DialogHeader><DialogTitle>Record courier payout</DialogTitle></DialogHeader>
       <div className="space-y-3">
         <div className="space-y-1"><Label>Courier</Label><Select value={payoutCourier} onValueChange={setPayoutCourier}><SelectTrigger><SelectValue placeholder="Select courier" /></SelectTrigger><SelectContent>{couriers.filter((c:Row)=>c.is_active).map((c:Row)=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
-        <div className="space-y-1"><Label>Payout amount</Label><Input type="number" min="0.01" step="0.01" value={payoutAmount} onChange={e=>setPayoutAmount(e.target.value)} /></div>\n        <div className="space-y-1"><Label>Payment reference (optional)</Label><Input value={payoutReference} onChange={e=>setPayoutReference(e.target.value)} placeholder="Transfer / receipt reference" /></div>
+        <div className="space-y-1"><Label>Payout amount</Label><Input type="number" min="0.01" step="0.01" value={payoutAmount} onChange={e=>setPayoutAmount(e.target.value)} /></div>
+        <div className="space-y-1"><Label>Payment reference (optional)</Label><Input value={payoutReference} onChange={e=>setPayoutReference(e.target.value)} placeholder="Transfer / receipt reference" /></div>
         <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Period from</Label><Input type="date" value={periodStart} onChange={e=>setPeriodStart(e.target.value)} /></div><div className="space-y-1"><Label>Period to</Label><Input type="date" value={periodEnd} onChange={e=>setPeriodEnd(e.target.value)} /></div></div>
         <div className="space-y-1"><Label>Note</Label><Textarea value={payoutNote} onChange={e=>setPayoutNote(e.target.value)} /></div>
       </div>
