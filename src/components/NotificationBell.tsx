@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bell, PackageX, ShoppingCart, CheckCircle2 } from "lucide-react";
+import { Bell, PackageX, ShoppingCart, CheckCircle2, Truck, Wallet } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ function saveSet(s: Set<string>) {
 
 interface Notif {
   id: string;
-  kind: "low-stock" | "out-of-stock" | "new-order";
+  kind: "low-stock" | "out-of-stock" | "new-order" | "delivery-failed" | "cod-unsettled";
   title: string;
   detail: string;
   time?: string;
@@ -93,6 +93,26 @@ export function NotificationBell() {
         });
       }
 
+      // Read-only delivery alerts; these never mutate shipment or COD state.
+      const deliverySince = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+      const { data: failedShipments } = await (supabase.from("delivery_shipments" as any) as any)
+        .select("id,tracking_number,updated_at").eq("status", "delivery_failed")
+        .gte("updated_at", deliverySince).order("updated_at", { ascending: false }).limit(20);
+      for (const shipment of failedShipments ?? []) {
+        out.push({ id: "delivery-failed-" + shipment.id, kind: "delivery-failed",
+          title: "Delivery attempt failed", detail: shipment.tracking_number || "Shipment needs follow-up",
+          time: shipment.updated_at, to: "/delivery" });
+      }
+      const { data: unsettledCod } = await (supabase.from("delivery_cod_settlements" as any) as any)
+        .select("id,amount,created_at,shipment:delivery_shipments(tracking_number)")
+        .eq("status", "collected").order("created_at", { ascending: false }).limit(20);
+      for (const settlement of unsettledCod ?? []) {
+        out.push({ id: "cod-unsettled-" + settlement.id, kind: "cod-unsettled",
+          title: "COD awaiting remittance",
+          detail: (settlement.shipment?.tracking_number || "Shipment") + " · " + formatKS(Number(settlement.amount ?? 0)),
+          time: settlement.created_at, to: "/delivery-finance" });
+      }
+
       return out;
     },
   });
@@ -144,7 +164,7 @@ export function NotificationBell() {
           <ul className="divide-y">
             {notifs.map((n) => {
               const isRead = read.has(n.id);
-              const Icon = n.kind === "new-order" ? ShoppingCart : PackageX;
+              const Icon = n.kind === "new-order" ? ShoppingCart : n.kind === "delivery-failed" ? Truck : n.kind === "cod-unsettled" ? Wallet : PackageX;
               return (
                 <li key={n.id}>
                   <Link
@@ -156,7 +176,7 @@ export function NotificationBell() {
                     className={`flex items-start gap-2 px-3 py-2 text-xs hover:bg-muted/50 ${isRead ? "opacity-60" : ""}`}
                   >
                     <Icon
-                      className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${n.kind === "out-of-stock" ? "text-destructive" : n.kind === "low-stock" ? "text-amber-500" : "text-primary"}`}
+                      className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${n.kind === "out-of-stock" || n.kind === "delivery-failed" ? "text-destructive" : n.kind === "low-stock" || n.kind === "cod-unsettled" ? "text-amber-500" : "text-primary"}`}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{n.title}</p>
