@@ -30,7 +30,7 @@ function saveSet(s: Set<string>) {
 
 interface Notif {
   id: string;
-  kind: "low-stock" | "out-of-stock" | "new-order" | "delivery-failed" | "cod-unsettled";
+  kind: "low-stock" | "out-of-stock" | "new-order" | "delivery-failed" | "cod-unsettled" | "automation";
   title: string;
   detail: string;
   time?: string;
@@ -113,6 +113,23 @@ export function NotificationBell() {
           time: settlement.created_at, to: "/delivery-finance" });
       }
 
+      const { data: automationSetting } = await (supabase.from("delivery_automation_settings" as any) as any)
+        .select("enabled").eq("automation_key", "auto_notification").maybeSingle();
+      if (automationSetting?.enabled) {
+        const { data: automationEvents } = await (supabase.from("delivery_automation_events" as any) as any)
+          .select("id,automation_key,event_type,outcome,created_at,details")
+          .in("outcome", ["failed", "success"]).order("created_at", { ascending: false }).limit(20);
+        for (const event of automationEvents ?? []) {
+          out.push({
+            id: "automation-" + event.id,
+            kind: "automation",
+            title: event.outcome === "failed" ? "Delivery automation needs attention" : "Delivery automation completed",
+            detail: event.automation_key + " · " + event.event_type,
+            time: event.created_at,
+            to: "/delivery-automation",
+          });
+        }
+      }
       return out;
     },
   });
@@ -164,7 +181,7 @@ export function NotificationBell() {
           <ul className="divide-y">
             {notifs.map((n) => {
               const isRead = read.has(n.id);
-              const Icon = n.kind === "new-order" ? ShoppingCart : n.kind === "delivery-failed" ? Truck : n.kind === "cod-unsettled" ? Wallet : PackageX;
+              const Icon = n.kind === "new-order" ? ShoppingCart : n.kind === "delivery-failed" ? Truck : n.kind === "cod-unsettled" ? Wallet : n.kind === "automation" ? CheckCircle2 : PackageX;
               return (
                 <li key={n.id}>
                   <Link
