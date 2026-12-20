@@ -86,6 +86,7 @@ function DeliveryReportsPage() {
       total: shipments.length, delivered: delivered.length, failed: failed.length, returned: returned.length,
       avgHours: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
       codCollected, codVariance,
+      shippingFees: shipments.reduce((sum, s) => sum + Number(s.shipping_fee || 0), 0),
       deliveryRate: shipments.length ? delivered.length / shipments.length * 100 : 0,
       returnRate: shipments.length ? returned.length / shipments.length * 100 : 0,
     };
@@ -156,6 +157,7 @@ function DeliveryReportsPage() {
       <Metric icon={CheckCircle2} label="Delivery success rate" value={`${metrics.deliveryRate.toFixed(1)}%`} />
       <Metric icon={RotateCcw} label="Return rate" value={`${metrics.returnRate.toFixed(1)}%`} />
       <Metric icon={Wallet} label="COD collected" value={formatKS(metrics.codCollected)} />
+      <Metric icon={Wallet} label="Shipping fees" value={formatKS(metrics.shippingFees)} />
     </div>
     <div className="grid gap-4 lg:grid-cols-2">
       <Card><CardHeader><CardTitle className="text-base">Courier performance</CardTitle></CardHeader><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[480px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="p-3">Courier</th><th>Total</th><th>Delivered</th><th>Failed</th><th>Returned</th><th>Success</th></tr></thead><tbody>{courierRows.map(r=><tr key={r.name} className="border-t"><td className="p-3 font-medium">{r.name}</td><td>{r.total}</td><td>{r.delivered}</td><td>{r.failed}</td><td>{r.returned}</td><td>{r.total ? `${(r.delivered/r.total*100).toFixed(0)}%` : "—"}</td></tr>)}{!courierRows.length&&<tr><td colSpan={6} className="p-6 text-center text-muted-foreground">{isLoading?"Loading…":"No shipment data in this period."}</td></tr>}</tbody></table></CardContent></Card>
