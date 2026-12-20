@@ -71,7 +71,8 @@ Refund/void states are retained for exception handling. COD settlement is intent
 - Confirmed the four delivery tables exist with RLS enabled.
 - Confirmed one admin/staff policy per table.
 - Confirmed anon has no SELECT privilege on the four tables.
-- Audited table grants and removed authenticated TRUNCATE, REFERENCES, and TRIGGER privileges; authenticated retains CRUD, subject to RLS.
+- Removed authenticated TRUNCATE, REFERENCES, and TRIGGER privileges from all four tables.
+- Made status events append-only: staff/admin can SELECT and INSERT, but cannot UPDATE or DELETE timeline entries.
 - Production project remains untouched.
 - The test database currently has no representative order/customer data, so full UI CRUD, role-based user testing, and Orders/Preorder regression tests still need a seeded test account/data set.
 
