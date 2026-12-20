@@ -25,7 +25,13 @@ const statusLabel: Record<string, string> = {
   picked_up: "Picked up", in_transit: "In transit", out_for_delivery: "Out for delivery",
   delivered: "Delivered", delivery_failed: "Delivery failed", returned: "Returned", cancelled: "Cancelled",
 };
-const nextStatuses: Record<string, string[]> = {\n  pending: ["preparing", "cancelled"], preparing: ["ready_for_pickup", "cancelled"],\n  ready_for_pickup: ["picked_up", "cancelled"], picked_up: ["in_transit", "delivery_failed", "returned"],\n  in_transit: ["out_for_delivery", "delivery_failed", "returned"], out_for_delivery: ["delivered", "delivery_failed", "returned"],\n  delivery_failed: ["preparing", "picked_up", "in_transit", "out_for_delivery", "returned", "cancelled"], delivered: ["returned"],\n};\nconst badgeClass: Record<string, string> = {
+const nextStatuses: Record<string, string[]> = {
+  pending: ["preparing", "cancelled"], preparing: ["ready_for_pickup", "cancelled"],
+  ready_for_pickup: ["picked_up", "cancelled"], picked_up: ["in_transit", "delivery_failed", "returned"],
+  in_transit: ["out_for_delivery", "delivery_failed", "returned"], out_for_delivery: ["delivered", "delivery_failed", "returned"],
+  delivery_failed: ["preparing", "picked_up", "in_transit", "out_for_delivery", "returned", "cancelled"], delivered: ["returned"],
+};
+const badgeClass: Record<string, string> = {
   delivered: "bg-emerald-500/15 text-emerald-700", in_transit: "bg-blue-500/15 text-blue-700",
   out_for_delivery: "bg-blue-500/15 text-blue-700", delivery_failed: "bg-red-500/15 text-red-700",
   returned: "bg-orange-500/15 text-orange-700", cancelled: "bg-muted text-muted-foreground",
