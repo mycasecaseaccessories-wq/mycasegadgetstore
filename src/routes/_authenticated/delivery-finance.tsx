@@ -30,6 +30,7 @@ function DeliveryFinancePage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selected, setSelected] = useState<Row | null>(null);
+  const [historySettlement, setHistorySettlement] = useState<Row | null>(null);
   const [nextStatus, setNextStatus] = useState<"remitted" | "reconciled" | "">("");
   const [remittedAmount, setRemittedAmount] = useState("");
   const [courierFee, setCourierFee] = useState("0");
@@ -52,6 +53,16 @@ function DeliveryFinancePage() {
       const { data, error } = await (supabase.from("delivery_cod_settlements" as any) as any)
         .select("*,shipment:delivery_shipments(tracking_number,cod_amount,courier:delivery_couriers(name),order:orders(order_no,customer_name))")
         .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const { data: settlementEvents = [], isLoading: eventsLoading } = useQuery({
+    queryKey: ["delivery-cod-events", historySettlement?.id],
+    enabled: allowed && !rolesLoading && !!historySettlement?.id,
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("delivery_cod_settlement_events" as any) as any)
+        .select("*").eq("settlement_id", historySettlement.id).order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -213,7 +224,7 @@ function DeliveryFinancePage() {
               <td className="py-3">{s.reconciled_amount == null ? "—" : formatKS(s.reconciled_amount)}</td>
               <td className="py-3">{s.variance_amount == null ? "—" : formatKS(s.variance_amount)}</td>
               <td className="py-3"><Badge variant="outline">{label(s.status)}</Badge></td>
-              <td className="py-3"><div className="flex gap-1">
+              <td className="py-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" onClick={()=>setHistorySettlement(s)}><History className="mr-1 h-3 w-3" />History</Button>
                 {s.status==="collected" && <Button size="sm" variant="outline" onClick={()=>openSettlement(s,"remitted")}>Record remittance</Button>}
                 {s.status==="remitted" && <Button size="sm" variant="outline" onClick={()=>openSettlement(s,"reconciled")}>Reconcile</Button>}
               </div></td>
@@ -247,6 +258,23 @@ function DeliveryFinancePage() {
         <div className="space-y-1"><Label>Note {nextStatus==="reconciled"?"(required if variance exists)":"(optional)"}</Label><Textarea value={note} onChange={e=>setNote(e.target.value)} /></div>
       </div>
       <DialogFooter><Button variant="outline" onClick={()=>setSelected(null)}>Cancel</Button><Button disabled={saving} onClick={()=>void saveSettlement()}>{saving?"Saving…":nextStatus==="remitted"?"Save remittance":"Complete reconciliation"}</Button></DialogFooter>
+    </DialogContent></Dialog>
+    <Dialog open={!!historySettlement} onOpenChange={v=>!v&&setHistorySettlement(null)}><DialogContent className="sm:max-w-xl">
+      <DialogHeader><DialogTitle>COD settlement history · #{historySettlement?.shipment?.order?.order_no ?? "—"}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{historySettlement?.shipment?.tracking_number ?? "No tracking"} · COD {formatKS(historySettlement?.amount ?? 0)}</p>
+        {eventsLoading && <p className="py-4 text-center text-sm text-muted-foreground">Loading settlement history…</p>}
+        {!eventsLoading && settlementEvents.length===0 && <p className="py-4 text-center text-sm text-muted-foreground">No settlement events found.</p>}
+        {settlementEvents.map((event: Row)=><div key={event.id} className="rounded-md border p-3 text-sm">
+          <div className="flex items-center justify-between gap-2"><Badge variant="outline">{label(event.new_status)}</Badge><span className="text-xs text-muted-foreground">{formatDateTime(event.created_at)}</span></div>
+          {event.previous_status && <p className="mt-1 text-xs text-muted-foreground">{label(event.previous_status)} → {label(event.new_status)}</p>}
+          {event.remitted_amount != null && <p className="mt-1">Remitted: {formatKS(event.remitted_amount)} · Courier fee: {formatKS(event.courier_fee_deducted ?? 0)}</p>}
+          {event.reconciled_amount != null && <p>Actual received: {formatKS(event.reconciled_amount)} · Variance: {formatKS(event.variance_amount ?? 0)}</p>}
+          {event.payment_reference && <p className="text-xs text-muted-foreground">Reference: {event.payment_reference}</p>}
+          {event.note && <p className="mt-1 text-muted-foreground">{event.note}</p>}
+        </div>)}
+      </div>
+      <DialogFooter><Button variant="outline" onClick={()=>setHistorySettlement(null)}>Close</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={payoutOpen} onOpenChange={setPayoutOpen}><DialogContent className="sm:max-w-lg">
       <DialogHeader><DialogTitle>Record courier payout</DialogTitle></DialogHeader>
