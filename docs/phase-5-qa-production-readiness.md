@@ -14,7 +14,7 @@ The repository quality workflow runs on the Phase 4/5 branches and their pull re
 4. `npm run test:design` — MY CASE palette and contrast-token checks.
 5. `npm run test:release` — storefront route, responsive CSS, reduced-motion and accessible control checks.
 6. `npm run build` — Vite client, SSR and Nitro production build.
-7. `npm audit --omit=dev --audit-level=high` — fail the release gate on high/critical production dependency advisories.
+7. `npm audit --omit=dev --audit-level=moderate` — fail the release gate on high/critical production dependency advisories.
 
 ## Preview QA matrix
 
@@ -27,7 +27,7 @@ The repository quality workflow runs on the Phase 4/5 branches and their pull re
 | Product unavailable state | Loading/error fallback and alert semantics | Automated source checks |
 | TypeScript / ESLint | Full repository checks | CI |
 | Production build | Client, SSR and Nitro build | CI + Vercel Preview |
-| Production dependency audit | High/critical production advisories | CI |
+| Production dependency audit | Moderate/high/critical production advisories | CI |
 | Product-populated cart/wishlist | Requires isolated preview catalog fixture | Pending fixture-based E2E |
 | Checkout/payment and preorder | Requires isolated test credentials and test data | Pending controlled integration test |
 | Mobile/tablet/desktop rendering | Real browser viewport and keyboard pass | Pending browser QA |
