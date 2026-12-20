@@ -26,7 +26,6 @@ import {
   Activity,
   DatabaseBackup,
   CreditCard,
-  Coins,
   ShieldCheck,
 } from "lucide-react";
 import {
@@ -73,6 +72,7 @@ export function AppSidebar() {
     { title: "Delivery Management", url: "/delivery", icon: Truck, admin: true, staff: true },
     { title: "Returns & POD", url: "/delivery-returns", icon: PackageCheck, admin: true, staff: true },
     { title: "Delivery Finance", url: "/delivery-finance", icon: Wallet, admin: true, staff: true },
+    { title: "Branches & Warehouses", url: "/delivery-branches", icon: Store, admin: true, staff: true },
     { title: "Manual Sales", url: "/sales", icon: Receipt, admin: false },
     { title: t("nav.vouchers"), url: "/vouchers", icon: Receipt, admin: true },
     { title: t("nav.customers"), url: "/customers", icon: Users, admin: false },
@@ -81,7 +81,6 @@ export function AppSidebar() {
     { title: t("nav.po"), url: "/purchase-orders", icon: ClipboardList, admin: false },
     { title: "Ledger", url: "/ledger", icon: ClipboardList, admin: false },
     { title: "Payment Methods", url: "/payment-methods", icon: CreditCard, admin: true },
-    { title: "Currency Management", url: "/currencies", icon: Coins, admin: true },
     { title: t("nav.expenses"), url: "/expenses", icon: Wallet, admin: true },
     { title: t("nav.reports"), url: "/reports", icon: BarChart3, admin: true },
     { title: t("nav.analytics"), url: "/analytics", icon: PieChart, admin: true },
