@@ -156,7 +156,7 @@ function DeliveryReturnsPage() {
   };
 
   const openEvidence = async (path: string) => {
-    if (/^https?:\\/\\//i.test(path)) { window.open(path, "_blank", "noopener,noreferrer"); return; }
+    if (path.startsWith("https://") || path.startsWith("http://")) { window.open(path, "_blank", "noopener,noreferrer"); return; }
     const { data, error } = await supabase.storage.from("delivery-proofs").createSignedUrl(path, 60);
     if (error || !data?.signedUrl) return toast.error(error?.message ?? "Could not open evidence");
     window.open(data.signedUrl, "_blank", "noopener,noreferrer");
