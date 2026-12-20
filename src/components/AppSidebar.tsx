@@ -28,10 +28,7 @@ import {
   CreditCard,
   PackageCheck,
   ChevronDown,
-  Tags,
   Warehouse,
-  ChartNoAxesCombined,
-  FileText,
 } from "lucide-react";
 import {
   Sidebar,
@@ -119,7 +116,6 @@ export function AppSidebar() {
       icon: Truck,
       items: [
         { title: "Delivery Dashboard", url: "/delivery", icon: LayoutDashboard, admin: true, staff: true },
-        { title: "Shipments", url: "/delivery", icon: ClipboardList, admin: true, staff: true },
         { title: "Returns & POD", url: "/delivery-returns", icon: PackageCheck, admin: true, staff: true },
         { title: "Delivery Finance & COD", url: "/delivery-finance", icon: Wallet, admin: true, staff: true },
         { title: "Branches & Warehouses", url: "/delivery-branches", icon: Warehouse, admin: true, staff: true },
@@ -148,7 +144,7 @@ export function AppSidebar() {
     {
       id: "reports",
       title: "Reports & Analytics",
-      icon: ChartNoAxesCombined,
+      icon: BarChart3,
       items: [
         { title: t("nav.reports"), url: "/reports", icon: BarChart3, admin: true },
         { title: t("nav.analytics"), url: "/analytics", icon: PieChart, admin: true },
