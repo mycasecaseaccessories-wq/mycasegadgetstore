@@ -172,6 +172,105 @@ export type Database = {
         }
         Relationships: []
       }
+      inventory_costs: {
+        Row: {
+          id: string
+          product_id: string | null
+          variant_id: string | null
+          average_cost_mmk: number | null
+          costed_stock_qty: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          product_id?: string | null
+          variant_id?: string | null
+          average_cost_mmk?: number | null
+          costed_stock_qty?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          product_id?: string | null
+          variant_id?: string | null
+          average_cost_mmk?: number | null
+          costed_stock_qty?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      order_payment_transactions: {
+        Row: {
+          id: string
+          order_id: string
+          payment_kind: string
+          amount: number
+          payment_method_id: string | null
+          reference: string | null
+          note: string | null
+          idempotency_key: string | null
+          recorded_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          payment_kind: string
+          amount: number
+          payment_method_id?: string | null
+          reference?: string | null
+          note?: string | null
+          idempotency_key?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          payment_kind?: string
+          amount?: number
+          payment_method_id?: string | null
+          reference?: string | null
+          note?: string | null
+          idempotency_key?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      order_item_costs: {
+        Row: {
+          order_item_id: string
+          unit_cost_mmk: number | null
+          costed_quantity: number
+          line_cost_mmk: number
+          cost_status: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          order_item_id: string
+          unit_cost_mmk?: number | null
+          costed_quantity?: number
+          line_cost_mmk?: number
+          cost_status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          order_item_id?: string
+          unit_cost_mmk?: number | null
+          costed_quantity?: number
+          line_cost_mmk?: number
+          cost_status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       loyalty_balances: {
         Row: {
           created_at: string
@@ -314,6 +413,7 @@ export type Database = {
         Row: {
           balance_amount: number
           created_at: string
+          completed_at: string | null
           customer_id: string | null
           customer_name: string | null
           customer_phone: string | null
@@ -333,6 +433,7 @@ export type Database = {
           subtotal: number
           total: number
           deposit_amount: number
+          deposit_paid: number
           tracking_number: string | null
           updated_at: string
           user_id: string | null
@@ -340,6 +441,7 @@ export type Database = {
         Insert: {
           balance_amount?: number
           created_at?: string
+          completed_at?: string | null
           customer_id?: string | null
           customer_name?: string | null
           customer_phone?: string | null
@@ -359,6 +461,7 @@ export type Database = {
           subtotal?: number
           total?: number
           deposit_amount?: number
+          deposit_paid?: number
           tracking_number?: string | null
           updated_at?: string
           user_id?: string | null
@@ -385,6 +488,7 @@ export type Database = {
           subtotal?: number
           total?: number
           deposit_amount?: number
+          deposit_paid?: number
           tracking_number?: string | null
           updated_at?: string
           user_id?: string | null
@@ -454,6 +558,7 @@ export type Database = {
           product_id: string
           size: string | null
           sold_qty: number
+          reserved_qty: number
           status: string
           stock_in: number
           thb_price: number | null
@@ -472,6 +577,7 @@ export type Database = {
           product_id: string
           size?: string | null
           sold_qty?: number
+          reserved_qty?: number
           status?: string
           stock_in?: number
           thb_price?: number | null
@@ -490,6 +596,7 @@ export type Database = {
           product_id?: string
           size?: string | null
           sold_qty?: number
+          reserved_qty?: number
           status?: string
           stock_in?: number
           thb_price?: number | null
@@ -532,6 +639,7 @@ export type Database = {
           product_code: string | null
           size: string | null
           sold_qty: number
+          reserved_qty: number
           status: string
           stock_in: number
           stock_status: string
@@ -564,6 +672,7 @@ export type Database = {
           product_code?: string | null
           size?: string | null
           sold_qty?: number
+          reserved_qty?: number
           status?: string
           stock_in?: number
           stock_status?: string
@@ -596,6 +705,7 @@ export type Database = {
           product_code?: string | null
           size?: string | null
           sold_qty?: number
+          reserved_qty?: number
           status?: string
           stock_in?: number
           stock_status?: string
@@ -635,6 +745,7 @@ export type Database = {
           created_at: string
           id: string
           line_total: number
+          landed_unit_cost_mmk: number | null
           po_id: string
           product_id: string | null
           product_name: string
@@ -651,6 +762,7 @@ export type Database = {
           created_at?: string
           id?: string
           line_total?: number
+          landed_unit_cost_mmk?: number | null
           po_id: string
           product_id?: string | null
           product_name: string
@@ -667,6 +779,7 @@ export type Database = {
           created_at?: string
           id?: string
           line_total?: number
+          landed_unit_cost_mmk?: number | null
           po_id?: string
           product_id?: string | null
           product_name?: string
@@ -694,6 +807,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      purchase_order_payments: {
+        Row: {
+          id: string
+          purchase_order_id: string
+          amount: number
+          paid_at: string
+          note: string | null
+          recorded_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          purchase_order_id: string
+          amount: number
+          paid_at?: string
+          note?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          purchase_order_id?: string
+          amount?: number
+          paid_at?: string
+          note?: string | null
+          recorded_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
       }
       purchase_orders: {
         Row: {
@@ -962,6 +1105,36 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      adjust_inventory_stock: {
+        Args: {
+          p_product_id: string | null
+          p_variant_id: string | null
+          p_expected_stock_in: number
+          p_expected_sold_qty: number
+          p_expected_reserved_qty: number
+          p_direction: string
+          p_quantity: number
+          p_reason: string
+        }
+        Returns: Json
+      }
+      record_purchase_order_payment: {
+        Args: {
+          p_purchase_order_id: string
+          p_amount: number
+          p_paid_at: string
+          p_note?: string | null
+        }
+        Returns: string
+      }
+      set_opening_inventory_cost: {
+        Args: {
+          p_product_id: string | null
+          p_variant_id: string | null
+          p_unit_cost_mmk: number
+        }
+        Returns: number
+      }
       create_order_with_items: {
         Args: {
           p_customer_name: string

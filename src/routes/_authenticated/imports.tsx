@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getUnknownProducts, insertParentWithChild, mapDeliveryToOrderStatus, parseTable, validDate, validateImportRows } from "@/lib/import-validation";
 
 export const Route = createFileRoute("/_authenticated/imports")({
   component: () => (
@@ -35,52 +36,9 @@ const headers: Record<ImportKind, string[]> = {
   purchases: ["ordered_at", "supplier_name", "product_name", "quantity", "unit_cost", "tracking_code", "cargo_status", "note"],
 };
 
-function splitDelimitedLine(line: string, delimiter: string): string[] {
-  const values: string[] = [];
-  let value = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const char = line[i];
-    if (char === '"') {
-      if (quoted && line[i + 1] === '"') {
-        value += '"';
-        i += 1;
-      } else {
-        quoted = !quoted;
-      }
-    } else if (char === delimiter && !quoted) {
-      values.push(value.trim());
-      value = "";
-    } else {
-      value += char;
-    }
-  }
-  values.push(value.trim());
-  return values;
-}
-
-function parseTable(text: string, kind: ImportKind): { rows: ParsedRow[]; error: string | null } {
-  const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-  if (lines.length < 2) return { rows: [], error: "Add a header row and at least one data row." };
-  const delimiter = lines[0].includes("\t") ? "\t" : ",";
-  const columns = splitDelimitedLine(lines[0], delimiter).map((v) => v.trim().toLowerCase());
-  const required = kind === "customers" ? ["name"] : kind === "sales" ? ["customer_name", "product_name", "unit_price"] : ["supplier_name", "product_name"];
-  const missing = required.filter((key) => !columns.includes(key));
-  if (missing.length) return { rows: [], error: `Missing required columns: ${missing.join(", ")}` };
-  const rows = lines.slice(1).map((line) => {
-    const values = splitDelimitedLine(line, delimiter);
-    return Object.fromEntries(columns.map((column, index) => [column, values[index] ?? ""]));
-  });
-  return { rows, error: null };
-}
-
 function numberValue(value: string | undefined, fallback = 0) {
   const n = Number(String(value ?? "").replace(/[, ]/g, ""));
   return Number.isFinite(n) ? n : fallback;
-}
-
-function validDate(value: string | undefined) {
-  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : new Date().toISOString().slice(0, 10);
 }
 
 function ImportsPage() {
@@ -126,14 +84,14 @@ function ImportsPage() {
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Records</p>
         <h2 className="mt-1 text-2xl font-bold">Paste / Import Records</h2>
-        <p className="text-sm text-muted-foreground">Import customer, manual sale and purchase rows from Excel or Google Sheets. Use tab-separated values (TSV) for addresses and notes; CSV values in quotes are also supported.</p>
+        <p className="text-sm text-muted-foreground">Import customer, manual sale and purchase rows from Excel or Google Sheets. Use tab-separated values (TSV) for addresses and notes; single-line quoted CSV values are supported. Multiline quoted cells are not supported. Sales and purchase rows save individually; if a later row fails, earlier rows may already be saved, so check records before retrying the full file.</p>
       </div>
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ClipboardPaste className="h-4 w-4 text-primary" />Choose import type</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="max-w-sm space-y-1.5"><Label>Record type</Label><Select value={kind} onValueChange={(value) => changeKind(value as ImportKind)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="customers">Customers</SelectItem><SelectItem value="sales">Manual sales</SelectItem><SelectItem value="purchases">Purchase records</SelectItem></SelectContent></Select></div>
           <div className="space-y-1.5"><div className="flex items-center justify-between"><Label>Paste TSV or CSV</Label><Button size="sm" variant="ghost" onClick={() => setText(templates[kind])}><FileUp className="mr-2 h-4 w-4" />Use template</Button></div><Textarea className="min-h-[240px] font-mono text-xs" value={text} onChange={(event) => setText(event.target.value)} spellCheck={false} /></div>
-          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">Required: {kind === "customers" ? "name" : kind === "sales" ? "customer_name, product_name, unit_price" : "supplier_name, product_name"}. Purchase cargo_status: ordered / in_transit / arrived.</p><div className="flex gap-2"><Button variant="outline" onClick={() => setText("")}><Trash2 className="mr-2 h-4 w-4" />Clear</Button><Button onClick={save} disabled={saving || Boolean(parsed.error) || !parsed.rows.length}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save {parsed.rows.length || 0} rows</Button></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">Required: {kind === "customers" ? "name" : kind === "sales" ? "date, customer_name, product_name, quantity, unit_price" : "ordered_at, supplier_name, product_name, quantity, unit_cost"}. Purchase cargo_status: ordered / in_transit / arrived.</p><div className="flex gap-2"><Button variant="outline" onClick={() => setText("")}><Trash2 className="mr-2 h-4 w-4" />Clear</Button><Button onClick={save} disabled={saving || Boolean(parsed.error) || !parsed.rows.length}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}Save {parsed.rows.length || 0} rows</Button></div></div>
         </CardContent>
       </Card>
       <Card>
@@ -145,6 +103,8 @@ function ImportsPage() {
 }
 
 async function saveCustomers(rows: ParsedRow[]) {
+  const validationError = validateImportRows(rows, "customers");
+  if (validationError) throw new Error(validationError);
   const values = rows.map((row) => ({ name: row.name?.trim(), phone: row.phone || null, phone_2: row.phone_2 || null, address: row.address || null, city: row.city || null, region: row.region || null, note: row.note || null })).filter((row) => row.name);
   if (!values.length) throw new Error("No customer names found");
   const { error } = await supabase.from("customers").insert(values);
@@ -152,6 +112,10 @@ async function saveCustomers(rows: ParsedRow[]) {
 }
 
 async function saveSales(rows: ParsedRow[], products: { id: string; name: string }[]) {
+  const validationError = validateImportRows(rows, "sales");
+  if (validationError) throw new Error(validationError);
+  const missingProducts = getUnknownProducts(rows, products);
+  if (missingProducts.length) throw new Error(`Unknown product(s): ${missingProducts.join(", ")}. Match each product name to an existing product before importing.`);
   for (const row of rows) {
     if (!row.customer_name?.trim() || !row.product_name?.trim()) continue;
     const phone = row.phone?.trim() || null;
@@ -178,31 +142,47 @@ async function saveSales(rows: ParsedRow[], products: { id: string; name: string
     const deposit = Math.min(total, Math.max(0, numberValue(row.deposit)));
     const deliveryStatus = (row.delivery_status || "PENDING").toUpperCase();
     const allowedDelivery = ["PENDING", "PREPARING", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED", "RETURNED"];
-    const { data: order, error: orderError } = await supabase.from("orders").insert({
-      customer_id: customer.id,
-      customer_name: customer.name,
-      customer_phone: customer.phone,
-      delivery_note: [row.address, row.city, row.region, row.note].filter(Boolean).join(" · ") || null,
-      tracking_number: row.tracking_number || null,
-      order_date: validDate(row.date),
-      subtotal: total,
-      discount: 0,
-      extra_fee: 0,
-      total,
-      order_source: "MANUAL",
-      deposit_amount: deposit,
-      balance_amount: total - deposit,
-      payment_status: deposit >= total ? "paid" : deposit > 0 ? "partial" : "unpaid",
-      status: "pending",
-      delivery_status: allowedDelivery.includes(deliveryStatus) ? deliveryStatus : "PENDING",
-    }).select("id").single();
-    if (orderError || !order) throw orderError ?? new Error("Could not create sale");
-    const { error: itemError } = await supabase.from("order_items").insert({ order_id: order.id, product_id: product?.id ?? null, product_name: row.product_name.trim(), quantity, unit_price: unitPrice, line_total: total });
-    if (itemError) throw itemError;
+    await insertParentWithChild({
+      entityLabel: "Sale",
+      createParent: async () => {
+        const { data: order, error: orderError } = await supabase.from("orders").insert({
+          customer_id: customer.id,
+          customer_name: customer.name,
+          customer_phone: customer.phone,
+          delivery_note: [row.address, row.city, row.region, row.note].filter(Boolean).join(" · ") || null,
+          tracking_number: row.tracking_number || null,
+          order_date: validDate(row.date),
+          subtotal: total,
+          discount: 0,
+          extra_fee: 0,
+          total,
+          order_source: "MANUAL",
+          deposit_amount: deposit,
+          balance_amount: total - deposit,
+          payment_status: deposit >= total ? "paid" : deposit > 0 ? "partial" : "unpaid",
+          status: mapDeliveryToOrderStatus(deliveryStatus),
+          delivery_status: allowedDelivery.includes(deliveryStatus) ? deliveryStatus : "PENDING",
+        }).select("id").single();
+        if (orderError || !order) throw orderError ?? new Error("Could not create sale");
+        return order;
+      },
+      createChild: async (order) => {
+        const { error: itemError } = await supabase.from("order_items").insert({ order_id: order.id, product_id: product?.id ?? null, product_name: row.product_name.trim(), quantity, unit_price: unitPrice, line_total: total });
+        if (itemError) throw itemError;
+      },
+      rollbackParent: async (order) => {
+        const { error: rollbackError } = await supabase.from("orders").delete().eq("id", order.id);
+        if (rollbackError) throw rollbackError;
+      },
+    });
   }
 }
 
 async function savePurchases(rows: ParsedRow[], products: { id: string; name: string }[]) {
+  const validationError = validateImportRows(rows, "purchases");
+  if (validationError) throw new Error(validationError);
+  const missingProducts = getUnknownProducts(rows, products);
+  if (missingProducts.length) throw new Error(`Unknown product(s): ${missingProducts.join(", ")}. Match each product name to an existing product before importing.`);
   for (const row of rows) {
     if (!row.supplier_name?.trim() || !row.product_name?.trim()) continue;
     const product = products.find((item) => item.name.trim().toLowerCase() === row.product_name.trim().toLowerCase());
@@ -210,29 +190,38 @@ async function savePurchases(rows: ParsedRow[], products: { id: string; name: st
     const unitCost = Math.max(0, numberValue(row.unit_cost));
     const cargoStatus = (row.cargo_status || "ordered").toLowerCase();
     if (!["ordered", "in_transit", "arrived"].includes(cargoStatus)) throw new Error(`Invalid cargo status for ${row.product_name}`);
-    const { data: po, error: poError } = await supabase.from("purchase_orders").insert({
-      supplier_name: row.supplier_name.trim(),
-      status: cargoStatus === "arrived" ? "received" : "pending",
-      total: unitCost * quantity,
-      ordered_at: validDate(row.ordered_at),
-      received_at: cargoStatus === "arrived" ? validDate(row.ordered_at) : null,
-      note: row.note || null,
-      currency: "KS",
-    } as any).select("id").single();
-    if (poError || !po) throw poError ?? new Error("Could not create purchase record");
-    const { error: itemError } = await supabase.from("purchase_order_items").insert({
-      po_id: po.id,
-      product_id: product?.id ?? null,
-      product_name: row.product_name.trim(),
-      quantity,
-      unit_cost: unitCost,
-      line_total: unitCost * quantity,
-      tracking_code: row.tracking_code || null,
-      cargo_status: cargoStatus,
-    } as any);
-    if (itemError) {
-      await supabase.from("purchase_orders").delete().eq("id", po.id);
-      throw itemError;
-    }
+    await insertParentWithChild({
+      entityLabel: "Purchase order",
+      createParent: async () => {
+        const { data: po, error: poError } = await supabase.from("purchase_orders").insert({
+          supplier_name: row.supplier_name.trim(),
+          status: cargoStatus === "arrived" ? "received" : "pending",
+          total: unitCost * quantity,
+          ordered_at: validDate(row.ordered_at),
+          received_at: cargoStatus === "arrived" ? validDate(row.ordered_at) : null,
+          note: row.note || null,
+          currency: "KS",
+        } as any).select("id").single();
+        if (poError || !po) throw poError ?? new Error("Could not create purchase record");
+        return po;
+      },
+      createChild: async (po) => {
+        const { error: itemError } = await supabase.from("purchase_order_items").insert({
+          po_id: po.id,
+          product_id: product?.id ?? null,
+          product_name: row.product_name.trim(),
+          quantity,
+          unit_cost: unitCost,
+          line_total: unitCost * quantity,
+          tracking_code: row.tracking_code || null,
+          cargo_status: cargoStatus,
+        } as any);
+        if (itemError) throw itemError;
+      },
+      rollbackParent: async (po) => {
+        const { error: rollbackError } = await supabase.from("purchase_orders").delete().eq("id", po.id);
+        if (rollbackError) throw rollbackError;
+      },
+    });
   }
 }
