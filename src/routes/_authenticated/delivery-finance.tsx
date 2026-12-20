@@ -40,6 +40,7 @@ function DeliveryFinancePage() {
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [payoutCourier, setPayoutCourier] = useState("");
   const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutReference, setPayoutReference] = useState("");
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
   const [payoutNote, setPayoutNote] = useState("");
@@ -95,9 +96,9 @@ function DeliveryFinancePage() {
       && (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo);
   }), [payouts,search,statusFilter,dateFrom,dateTo]);
 
-  const collected = filteredSettlements.reduce((sum: number,s: Row) => sum + Number(s.amount ?? 0),0);
+  const collected = filteredSettlements.filter((s: Row) => ["collected","remitted","reconciled"].includes(s.status)).reduce((sum: number,s: Row) => sum + Number(s.amount ?? 0),0);
   const remitted = filteredSettlements.filter((s: Row) => ["remitted","reconciled"].includes(s.status)).reduce((sum: number,s: Row) => sum + Number(s.remitted_amount ?? 0),0);
-  const outstanding = filteredSettlements.filter((s: Row) => ["collected","remitted"].includes(s.status)).reduce((sum: number,s: Row) => sum + Math.max(0,Number(s.amount ?? 0)-Number(s.reconciled_amount ?? 0)-Number(s.courier_fee_deducted ?? 0)),0);
+  const outstanding = filteredSettlements.reduce((sum: number,s: Row) => sum + (s.status === "collected" ? Number(s.amount ?? 0) : s.status === "remitted" ? Number(s.remitted_amount ?? 0) : 0),0);
   const variance = filteredSettlements.filter((s: Row) => s.status === "reconciled").reduce((sum: number,s: Row) => sum + Number(s.variance_amount ?? 0),0);
   const paidOut = filteredPayouts.filter((p: Row) => p.status === "paid").reduce((sum: number,p: Row) => sum + Number(p.amount ?? 0),0);
 
@@ -133,12 +134,12 @@ function DeliveryFinancePage() {
     setSaving(true);
     const { error } = await (supabase.from("delivery_courier_payouts" as any) as any).insert({
       courier_id: payoutCourier, amount, period_start: periodStart || null, period_end: periodEnd || null,
-      note: payoutNote.trim() || null, status: "pending",
+      note: payoutNote.trim() || null, payment_reference: payoutReference.trim() || null, status: "pending",
     });
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Courier payout recorded as pending");
-    setPayoutOpen(false); setPayoutCourier(""); setPayoutAmount(""); setPeriodStart(""); setPeriodEnd(""); setPayoutNote(""); await refresh();
+    setPayoutOpen(false); setPayoutCourier(""); setPayoutAmount(""); setPayoutReference(""); setPeriodStart(""); setPeriodEnd(""); setPayoutNote(""); await refresh();
   };
   const markPayout = async (payout: Row, status: "paid" | "void") => {
     const { error } = await (supabase.rpc as any)("transition_delivery_courier_payout", {
@@ -185,7 +186,7 @@ function DeliveryFinancePage() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">COD collected</p><p className="text-xl font-semibold">{formatKS(collected)}</p></CardContent></Card>
       <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Net remitted</p><p className="text-xl font-semibold">{formatKS(remitted)}</p></CardContent></Card>
-      <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Outstanding / not matched</p><p className="text-xl font-semibold">{formatKS(outstanding)}</p></CardContent></Card>
+      <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">COD awaiting reconciliation</p><p className="text-xl font-semibold">{formatKS(outstanding)}</p></CardContent></Card>
       <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Reconciliation variance</p><p className="text-xl font-semibold">{formatKS(variance)}</p></CardContent></Card>
       <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Courier payouts paid</p><p className="text-xl font-semibold">{formatKS(paidOut)}</p></CardContent></Card>
     </div>
@@ -251,7 +252,7 @@ function DeliveryFinancePage() {
       <DialogHeader><DialogTitle>Record courier payout</DialogTitle></DialogHeader>
       <div className="space-y-3">
         <div className="space-y-1"><Label>Courier</Label><Select value={payoutCourier} onValueChange={setPayoutCourier}><SelectTrigger><SelectValue placeholder="Select courier" /></SelectTrigger><SelectContent>{couriers.filter((c:Row)=>c.is_active).map((c:Row)=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
-        <div className="space-y-1"><Label>Payout amount</Label><Input type="number" min="0.01" step="0.01" value={payoutAmount} onChange={e=>setPayoutAmount(e.target.value)} /></div>
+        <div className="space-y-1"><Label>Payout amount</Label><Input type="number" min="0.01" step="0.01" value={payoutAmount} onChange={e=>setPayoutAmount(e.target.value)} /></div>\n        <div className="space-y-1"><Label>Payment reference (optional)</Label><Input value={payoutReference} onChange={e=>setPayoutReference(e.target.value)} placeholder="Transfer / receipt reference" /></div>
         <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Period from</Label><Input type="date" value={periodStart} onChange={e=>setPeriodStart(e.target.value)} /></div><div className="space-y-1"><Label>Period to</Label><Input type="date" value={periodEnd} onChange={e=>setPeriodEnd(e.target.value)} /></div></div>
         <div className="space-y-1"><Label>Note</Label><Textarea value={payoutNote} onChange={e=>setPayoutNote(e.target.value)} /></div>
       </div>
