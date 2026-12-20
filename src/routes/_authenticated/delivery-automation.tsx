@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/delivery-automation")({
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/delivery-automation")({
 type AutomationSetting = { automation_key: string; enabled: boolean; config: Record<string, unknown>; updated_at: string };
 
 const items = [
-  { key: "auto_shipment", title: "Automatic shipment creation", description: "Create delivery shipments automatically from eligible orders. Requires an agreed default origin warehouse, courier and order eligibility rules.", ready: false, reason: "Not enabled: warehouse and courier defaults plus order eligibility rules have not been configured." },
+  { key: "auto_shipment", title: "Automatic shipment creation", description: "Create one shipment per in-stock order item when an order moves to Processing.", ready: true, reason: "Uses the selected default courier and warehouse. Requires customer delivery address and phone. COD is left at zero for manual allocation; pre-order items are excluded." },
   { key: "auto_stock_deduction", title: "Warehouse stock deduction", description: "Deduct mapped item quantity from the delivery warehouse when a shipment is picked up.", ready: true, reason: "Requires an order-item-linked shipment, origin warehouse and exactly one matching warehouse stock row. Insufficient or ambiguous stock is logged and not deducted. Legacy product stock is never changed." },
   { key: "auto_cod", title: "COD collection task", description: "When a shipment is marked Delivered, create a pending COD collection task for staff to verify.", ready: true, reason: "Creates a pending task only. It never records cash as collected automatically." },
   { key: "auto_settlement", title: "Courier settlement automation", description: "Reconcile courier remittance and settlement records.", ready: false, reason: "Not enabled: courier remittance evidence and reconciliation rules must be defined. No money movement is automated." },
@@ -46,6 +47,31 @@ function DeliveryAutomationPage() {
       return data ?? [];
     },
   });
+  const { data: warehouses = [] } = useQuery({
+    queryKey: ["delivery-automation-warehouses"],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("delivery_warehouses" as any) as any).select("id,name,code").eq("is_active", true).order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const { data: couriers = [] } = useQuery({
+    queryKey: ["delivery-automation-couriers"],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("delivery_couriers" as any) as any).select("id,name").eq("is_active", true).order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const saveShipmentDefaults = async (key: "default_warehouse_id" | "default_courier_id", value: string) => {
+    const current = settings.find((s) => s.automation_key === "auto_shipment");
+    if (!current) return;
+    const { error } = await (supabase.from("delivery_automation_settings" as any) as any).update({ config: { ...(current.config ?? {}), [key]: value }, updated_at: new Date().toISOString() }).eq("automation_key", "auto_shipment");
+    if (error) return toast.error(error.message);
+    toast.success("Automatic shipment defaults saved");
+    await qc.invalidateQueries({ queryKey: ["delivery-automation-settings"] });
+  };
+
   const change = async (key: string, enabled: boolean) => {
     setSaving(key);
     const { error } = await (supabase.from("delivery_automation_settings" as any) as any)
@@ -85,8 +111,12 @@ function DeliveryAutomationPage() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor={item.key}>Enable automation</Label>
-              <Switch id={item.key} checked={enabled} disabled={!item.ready || isLoading || saving === item.key || !setting} onCheckedChange={(v) => change(item.key, v)} />
+              <Switch id={item.key} checked={enabled} disabled={!item.ready || isLoading || saving === item.key || !setting || (item.key === "auto_shipment" && (!setting.config?.default_warehouse_id || !setting.config?.default_courier_id))} onCheckedChange={(v) => change(item.key, v)} />
             </div>
+            {item.key === "auto_shipment" && setting && <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1"><Label>Default origin warehouse</Label><Select value={String(setting.config?.default_warehouse_id ?? "")} onValueChange={(v) => saveShipmentDefaults("default_warehouse_id", v)}><SelectTrigger><SelectValue placeholder="Choose warehouse" /></SelectTrigger><SelectContent>{warehouses.map((w: any) => <SelectItem key={w.id} value={w.id}>{w.name} ({w.code})</SelectItem>)}</SelectContent></Select></div>
+              <div className="space-y-1"><Label>Default courier</Label><Select value={String(setting.config?.default_courier_id ?? "")} onValueChange={(v) => saveShipmentDefaults("default_courier_id", v)}><SelectTrigger><SelectValue placeholder="Choose courier" /></SelectTrigger><SelectContent>{couriers.map((courier: any) => <SelectItem key={courier.id} value={courier.id}>{courier.name}</SelectItem>)}</SelectContent></Select></div>
+            </div>}
             <p className="text-xs text-muted-foreground">{item.reason}</p>
             <p className="text-xs">Current status: <strong>{enabled ? "Enabled" : "Disabled"}</strong></p>
           </CardContent>
