@@ -44,7 +44,7 @@ The repository quality workflow runs on the Phase 4/5 branches and their pull re
 
 ## Known inherited build observations
 
-The Phase 4 Preview build previously completed successfully but emitted non-blocking dependency/chunk-size and TanStack `inputValidator()` deprecation warnings. The quality workflow audits production dependencies at high/critical severity. Moderate-only advisories and bundle-size/deprecation warnings must be reviewed and tracked; they are not silently treated as resolved.
+The Phase 4/5 Preview builds completed successfully but emitted non-blocking chunk-size and TanStack `inputValidator()` deprecation warnings. The CI audit is configured to fail on high/critical production advisories and currently reports one **moderate** production dependency advisory: `semver@6.3.1` (GHSA-rfgr-cjwv-66j6 / CVE-2026-137201), a ReDoS issue in crafted version-range parsing. The advisory identifies `semver@6.3.2` as the patched release for the 6.x line. This finding is not fixed by this phase; review the dependency tree, upgrade the compatible transitive dependency and regenerate the lockfile, then rerun the audit before production release. Do not hide the finding by raising the audit threshold. Bundle-size and deprecation warnings also remain tracked.
 
 ## Merge sequence and dependencies
 
