@@ -26,6 +26,7 @@ import {
   Activity,
   DatabaseBackup,
   CreditCard,
+  Coins,
   ShieldCheck,
 } from "lucide-react";
 import {
@@ -77,6 +78,7 @@ export function AppSidebar() {
     { title: t("nav.po"), url: "/purchase-orders", icon: ClipboardList, admin: false },
     { title: "Ledger", url: "/ledger", icon: ClipboardList, admin: false },
     { title: "Payment Methods", url: "/payment-methods", icon: CreditCard, admin: true },
+    { title: "Currency Management", url: "/currencies", icon: Coins, admin: true },
     { title: t("nav.expenses"), url: "/expenses", icon: Wallet, admin: true },
     { title: t("nav.reports"), url: "/reports", icon: BarChart3, admin: true },
     { title: t("nav.analytics"), url: "/analytics", icon: PieChart, admin: true },
