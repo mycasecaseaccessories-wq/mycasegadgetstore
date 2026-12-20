@@ -24,7 +24,7 @@ Date: 20 Dec 2026
 - Computes and stores reconciliation variance.
 - A note is mandatory whenever variance is non-zero.
 - Shipment COD status follows the settlement state.
-- Invalid or repeated terminal transitions are rejected.
+- Invalid or repeated terminal transitions are rejected. The shipment COD status check also accepts the void state and mirrors it.
 - COD event history is append-only.
 
 ### Courier payouts
@@ -46,7 +46,7 @@ Date: 20 Dec 2026
 - Duplicate active COD collection was rejected — passed.
 - Variance reconciliation without a note was rejected — passed.
 - Variance of 2,000 was saved with required explanation — passed.
-- Invalid COD terminal transition was rejected — passed.
+- Invalid COD terminal transition was rejected — passed.\n- Void settlement state mirrored to shipment COD status — passed.
 - Courier payout creation and pending → paid transition — passed.
 - Non-staff read/write denial and anonymous privilege denial for COD settlements, COD events and courier payouts — passed.
 - All test data rolled back; current test DB counts for COD settlements, COD events, courier payouts and Phase 5 test fixtures are zero.
