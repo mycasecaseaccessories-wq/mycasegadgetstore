@@ -167,10 +167,11 @@ function DeliveryPage() {
   const recordCod = async (shipment: Row) => {
     const amount = Number(shipment.cod_amount ?? 0);
     if (amount <= 0) return;
-    const { error } = await (supabase.from("delivery_cod_settlements" as any) as any).insert({ shipment_id: shipment.id, amount, status: "collected", collected_at: new Date().toISOString(), note: "COD collected on delivery" });
+    const { error } = await (supabase.rpc as any)("record_delivery_cod_collection", {
+      p_shipment_id: shipment.id, p_amount: amount,
+      p_payment_reference: null, p_note: "COD collected on delivery",
+    });
     if (error) return toast.error(error.message);
-    const { error: updateError } = await (supabase.from("delivery_shipments" as any) as any).update({ cod_status: "collected" }).eq("id", shipment.id);
-    if (updateError) return toast.error(updateError.message);
     toast.success("COD collection recorded"); await refresh();
   };
   const stats = {
