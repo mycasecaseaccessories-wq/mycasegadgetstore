@@ -19,7 +19,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 export const Route = createFileRoute("/_authenticated/delivery-returns")({ component: DeliveryReturnsPage });
 
 type Row = any;
-const returnStatuses = ["requested", "approved", "rejected", "pickup_scheduled", "picked_up", "received", "inspecting", "exchange_processing", "exchanged", "refund_pending", "refunded", "completed", "cancelled"];
+const nextReturnStatuses: Record<string, string[]> = {
+  requested: ["approved", "rejected", "cancelled"],
+  approved: ["pickup_scheduled", "picked_up", "received", "inspecting", "cancelled"],
+  pickup_scheduled: ["picked_up", "cancelled"], picked_up: ["received", "cancelled"],
+  received: ["inspecting"], inspecting: ["exchange_processing", "refund_pending", "completed", "rejected"],
+  exchange_processing: ["exchanged", "completed"], exchanged: ["completed"],
+  refund_pending: ["refunded", "cancelled"], refunded: ["completed"],
+};
 const label = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 
 function DeliveryReturnsPage() {
@@ -196,7 +203,7 @@ function DeliveryReturnsPage() {
               <td className="py-3">{r.shipment?.tracking_number ?? "—"}</td>
               <td className="py-3"><Badge variant="outline">{label(r.status)}</Badge></td>
               <td className="py-3 text-xs text-muted-foreground">{formatDateTime(r.created_at)}</td>
-              <td className="py-3"><Select value="" onValueChange={v => void updateReturn(r,v)}><SelectTrigger className="h-8 w-40"><SelectValue placeholder="Update status" /></SelectTrigger><SelectContent>{returnStatuses.filter(s => s !== r.status).map(s => <SelectItem key={s} value={s}>{label(s)}</SelectItem>)}</SelectContent></Select></td>
+              <td className="py-3"><Select value="" onValueChange={v => void updateReturn(r,v)}><SelectTrigger className="h-8 w-40"><SelectValue placeholder="Update status" /></SelectTrigger><SelectContent>{(nextReturnStatuses[r.status] ?? []).map(s => <SelectItem key={s} value={s}>{label(s)}</SelectItem>)}</SelectContent></Select></td>
             </tr>)}
           </tbody>
         </table></CardContent></Card>
