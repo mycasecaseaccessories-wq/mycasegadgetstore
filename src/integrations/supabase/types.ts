@@ -89,6 +89,59 @@ export type Database = {
         }
         Relationships: []
       }
+      currencies: {
+        Row: {
+          code: string
+          created_at: string
+          is_active: boolean
+          name: string
+          symbol: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          is_active?: boolean
+          name: string
+          symbol: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          is_active?: boolean
+          name?: string
+          symbol?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      currency_preferences: {
+        Row: {
+          default_rate_source: string
+          id: boolean
+          updated_at: string
+        }
+        Insert: {
+          default_rate_source: string
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          default_rate_source?: string
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "currency_preferences_default_rate_source_fkey"
+            columns: ["default_rate_source"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       expenses: {
         Row: {
           amount: number
