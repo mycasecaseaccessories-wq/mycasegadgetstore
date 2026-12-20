@@ -48,7 +48,8 @@ Date: 20 Dec 2026
 - Variance reconciliation without a note was rejected — passed.
 - Variance of 2,000 was saved with required explanation — passed.
 - Invalid COD terminal transition was rejected — passed.
-- Void settlement state mirrored to shipment COD status — passed.\n- Refund settlement state mirrored to shipment COD status — passed.
+- Void settlement state mirrored to shipment COD status — passed.
+- Refund settlement state mirrored to shipment COD status — passed.
 - Courier payout creation and pending → paid transition — passed.
 - Non-staff read/write denial and anonymous privilege denial for COD settlements, COD events and courier payouts — passed.
 - All test data rolled back; current test DB counts for COD settlements, COD events, courier payouts and Phase 5 test fixtures are zero.
