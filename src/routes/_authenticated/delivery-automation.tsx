@@ -1,0 +1,108 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Activity, AlertTriangle, Bot, PackageCheck, Wallet } from "lucide-react";
+import { RequireAdmin } from "@/components/RequireAdmin";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+
+export const Route = createFileRoute("/_authenticated/delivery-automation")({
+  component: () => <RequireAdmin><DeliveryAutomationPage /></RequireAdmin>,
+});
+
+type AutomationSetting = { automation_key: string; enabled: boolean; config: Record<string, unknown>; updated_at: string };
+
+const items = [
+  { key: "auto_shipment", title: "Automatic shipment creation", description: "Create delivery shipments automatically from eligible orders. Requires an agreed default origin warehouse, courier and order eligibility rules.", ready: false, reason: "Not enabled: warehouse and courier defaults plus order eligibility rules have not been configured." },
+  { key: "auto_stock_deduction", title: "Warehouse stock deduction", description: "Deduct stock from the delivery warehouse when a shipment is dispatched.", ready: false, reason: "Not enabled: shipment-to-order-item allocation and safe warehouse movement mapping must be completed first. Legacy product stock is never changed." },
+  { key: "auto_cod", title: "COD collection task", description: "When a shipment is marked Delivered, create a pending COD collection task for staff to verify.", ready: true, reason: "Creates a pending task only. It never records cash as collected automatically." },
+  { key: "auto_settlement", title: "Courier settlement automation", description: "Reconcile courier remittance and settlement records.", ready: false, reason: "Not enabled: courier remittance evidence and reconciliation rules must be defined. No money movement is automated." },
+  { key: "auto_return", title: "Automatic return request", description: "When a shipment is marked Returned, open a return request for staff inspection.", ready: true, reason: "Creates a return request only. Returned goods must be physically received and inspected; stock is not restored." },
+  { key: "auto_notification", title: "Automation notifications", description: "Send operational notifications for automation outcomes and exceptions.", ready: false, reason: "Not enabled: notification channels and recipient preferences have not been configured." },
+] as const;
+
+function DeliveryAutomationPage() {
+  const qc = useQueryClient();
+  const [saving, setSaving] = useState<string | null>(null);
+  const { data: settings = [], isLoading, error } = useQuery({
+    queryKey: ["delivery-automation-settings"],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("delivery_automation_settings" as any) as any)
+        .select("automation_key,enabled,config,updated_at").order("automation_key");
+      if (error) throw error;
+      return (data ?? []) as AutomationSetting[];
+    },
+  });
+  const { data: events = [] } = useQuery({
+    queryKey: ["delivery-automation-events"],
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("delivery_automation_events" as any) as any)
+        .select("id,automation_key,event_type,outcome,details,created_at").order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const change = async (key: string, enabled: boolean) => {
+    setSaving(key);
+    const { error } = await (supabase.from("delivery_automation_settings" as any) as any)
+      .update({ enabled, updated_at: new Date().toISOString() }).eq("automation_key", key);
+    setSaving(null);
+    if (error) return toast.error(error.message);
+    toast.success(enabled ? "Automation enabled" : "Automation disabled");
+    await qc.invalidateQueries({ queryKey: ["delivery-automation-settings"] });
+  };
+
+  return <div className="space-y-5">
+    <div>
+      <h1 className="text-2xl font-semibold">Delivery Automation</h1>
+      <p className="text-sm text-muted-foreground">Admin controls for safe, auditable delivery workflows.</p>
+    </div>
+    <Card className="border-amber-500/30 bg-amber-500/5">
+      <CardContent className="flex gap-3 pt-5 text-sm">
+        <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+        <p>Only the COD task and return-request hooks are currently implemented. Other automations remain locked until their required business rules and item mappings are completed. No legacy stock fields are modified.</p>
+      </CardContent>
+    </Card>
+    {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
+    <div className="grid gap-3 lg:grid-cols-2">
+      {items.map((item) => {
+        const setting = settings.find((s) => s.automation_key === item.key);
+        const enabled = Boolean(setting?.enabled);
+        return <Card key={item.key}>
+          <CardHeader className="pb-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4" />{item.title}</CardTitle>
+                <CardDescription>{item.description}</CardDescription>
+              </div>
+              <Badge variant={item.ready ? "secondary" : "outline"}>{item.ready ? "Available" : "Locked"}</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor={item.key}>Enable automation</Label>
+              <Switch id={item.key} checked={enabled} disabled={!item.ready || isLoading || saving === item.key || !setting} onCheckedChange={(v) => change(item.key, v)} />
+            </div>
+            <p className="text-xs text-muted-foreground">{item.reason}</p>
+            <p className="text-xs">Current status: <strong>{enabled ? "Enabled" : "Disabled"}</strong></p>
+          </CardContent>
+        </Card>;
+      })}
+    </div>
+    <Card>
+      <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Activity className="h-4 w-4" />Recent automation activity</CardTitle><CardDescription>Latest 50 automated actions. This log is read-only.</CardDescription></CardHeader>
+      <CardContent>
+        {events.length === 0 ? <p className="text-sm text-muted-foreground">No automation activity yet.</p> : <div className="space-y-3">
+          {events.map((event: any) => <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm last:border-0">
+            <div><p className="font-medium">{event.automation_key} · {event.event_type}</p><p className="text-xs text-muted-foreground">{new Date(event.created_at).toLocaleString()}</p></div>
+            <Badge variant={event.outcome === "success" ? "secondary" : "outline"}>{event.outcome}</Badge>
+          </div>)}
+        </div>}
+      </CardContent>
+    </Card>
+  </div>;
+}
