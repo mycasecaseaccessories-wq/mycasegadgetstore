@@ -71,6 +71,7 @@ export function AppSidebar() {
     { title: "Preorder Management", url: "/preorders", icon: PackageCheck, admin: true, staff: true },
     { title: "Delivery Management", url: "/delivery", icon: Truck, admin: true, staff: true },
     { title: "Returns & POD", url: "/delivery-returns", icon: PackageCheck, admin: true, staff: true },
+    { title: "Delivery Finance", url: "/delivery-finance", icon: Wallet, admin: true, staff: true },
     { title: "Manual Sales", url: "/sales", icon: Receipt, admin: false },
     { title: t("nav.vouchers"), url: "/vouchers", icon: Receipt, admin: true },
     { title: t("nav.customers"), url: "/customers", icon: Users, admin: false },
