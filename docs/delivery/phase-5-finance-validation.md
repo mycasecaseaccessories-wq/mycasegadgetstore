@@ -19,7 +19,7 @@ Date: 20 Dec 2026
 - Collection updates shipment COD status and appends an immutable settlement event atomically.
 
 ### Courier remittance and reconciliation
-- Collected → Remitted → Reconciled state machine.
+- Collected → Remitted → Reconciled state machine, with reason-required Refund / Void exception actions.
 - Captures net remitted amount, courier fee deducted, actual received amount, payment/bank reference and notes.
 - Computes and stores reconciliation variance.
 - A note is mandatory whenever variance is non-zero.
