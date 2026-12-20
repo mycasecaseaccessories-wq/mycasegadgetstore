@@ -24,6 +24,9 @@ const titles: Record<string, string> = {
   "/calculator": "Product Calculator",
   "/orders": "Orders",
   "/preorders": "Preorder Management",
+  "/delivery": "Delivery Management",
+  "/delivery-returns": "Returns & Proof of Delivery",
+  "/delivery-finance": "Delivery Finance & COD",
   "/sales": "Manual Sales",
   "/vouchers": "Vouchers",
   "/customers": "Customers",
@@ -71,7 +74,7 @@ function AuthLayout() {
   }
   if (!session) return <Navigate to="/login" replace />;
 
-  const title = Object.entries(titles).find(([k]) => path.startsWith(k))?.[1] ?? "My Case";
+  const title = titles[path] ?? Object.entries(titles).filter(([k]) => path.startsWith(k + "/")).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? "My Case";
 
   return (
     <SidebarProvider>
