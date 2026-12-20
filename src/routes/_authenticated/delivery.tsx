@@ -52,6 +52,8 @@ function DeliveryPage() {
   const [courierArea, setCourierArea] = useState("");
   const [orderId, setOrderId] = useState("");
   const [courierId, setCourierId] = useState("none");
+  const [originWarehouseId, setOriginWarehouseId] = useState("none");
+  const [destinationWarehouseId, setDestinationWarehouseId] = useState("none");
   const [tracking, setTracking] = useState("");
   const [recipient, setRecipient] = useState("");
   const [phone, setPhone] = useState("");
@@ -68,7 +70,7 @@ function DeliveryPage() {
     enabled: allowed && !rolesLoading,
     queryFn: async () => {
       const { data, error } = await (supabase.from("delivery_shipments" as any) as any)
-        .select("*, courier:delivery_couriers(id,name,phone), order:orders(id,order_no,customer_name,customer_phone)")
+        .select("*, courier:delivery_couriers(id,name,phone), order:orders(id,order_no,customer_name,customer_phone), origin:delivery_warehouses!delivery_shipments_origin_warehouse_id_fkey(name), destination_warehouse:delivery_warehouses!delivery_shipments_destination_warehouse_id_fkey(name), destination_branch:delivery_branches(name)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
@@ -79,6 +81,16 @@ function DeliveryPage() {
     enabled: allowed && !rolesLoading,
     queryFn: async () => {
       const { data, error } = await (supabase.from("delivery_couriers" as any) as any).select("*").order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const { data: warehouses = [] } = useQuery({
+    queryKey: ["delivery-shipment-warehouses"],
+    enabled: allowed && !rolesLoading,
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("delivery_warehouses" as any) as any)
+        .select("id,name,code,branch_id,branch:delivery_branches(name,code)").eq("is_active", true).order("name");
       if (error) throw error;
       return data ?? [];
     },
@@ -124,7 +136,7 @@ function DeliveryPage() {
     setAddress(order?.customer?.address ?? "");
     setCity(order?.customer?.city ?? "");
     setRegion(order?.customer?.region ?? "");
-    setCourierId("none"); setTracking(""); setFee("0"); setCod(order?.payment_status === "paid" ? "0" : String(order?.balance_amount ?? order?.total ?? 0));
+    setCourierId("none"); setOriginWarehouseId("none"); setDestinationWarehouseId("none"); setTracking(""); setFee("0"); setCod(order?.payment_status === "paid" ? "0" : String(order?.balance_amount ?? order?.total ?? 0));
     setInstructions(""); setShipmentOpen(true);
   };
   const createShipment = async () => {
@@ -136,6 +148,9 @@ function DeliveryPage() {
     try {
       const { data, error } = await (supabase.from("delivery_shipments" as any) as any).insert({
         order_id: orderId, courier_id: courierId === "none" ? null : courierId,
+        origin_warehouse_id: originWarehouseId === "none" ? null : originWarehouseId,
+        destination_warehouse_id: destinationWarehouseId === "none" ? null : destinationWarehouseId,
+        destination_branch_id: destinationWarehouseId === "none" ? null : (warehouses.find((w: Row) => w.id === destinationWarehouseId)?.branch_id ?? null),
         tracking_number: tracking.trim() || null, recipient_name: recipient.trim(), recipient_phone: phone.trim(),
         address_line: address.trim(), city: city.trim() || null, region: region.trim() || null,
         shipping_fee: shippingFee, cod_amount: codAmount, cod_status: codAmount > 0 ? "pending" : "not_required",
@@ -198,11 +213,11 @@ function DeliveryPage() {
       <TabsList className="flex h-auto flex-wrap"><TabsTrigger value="shipments"><PackageCheck className="mr-2 h-4 w-4" />Shipments</TabsTrigger><TabsTrigger value="couriers"><Truck className="mr-2 h-4 w-4" />Couriers</TabsTrigger><TabsTrigger value="cod"><Wallet className="mr-2 h-4 w-4" />COD ledger</TabsTrigger></TabsList>
       <TabsContent value="shipments" className="space-y-3">
         <div className="flex flex-wrap gap-2"><div className="relative min-w-52 flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search order, tracking, recipient…" value={search} onChange={e => setSearch(e.target.value)} /></div><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{statuses.map(s => <SelectItem key={s} value={s}>{statusLabel[s]}</SelectItem>)}</SelectContent></Select><Button variant="outline" size="icon" onClick={() => void refresh()}><RefreshCw className="h-4 w-4" /></Button></div>
-        <Card><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[900px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Order / Recipient</th><th>Tracking</th><th>Courier</th><th>Destination</th><th>Fee / COD</th><th>Status</th><th>Updated</th><th className="px-4">Action</th></tr></thead><tbody>
-          {isLoading && <tr><td colSpan={8} className="p-8 text-center">Loading shipments…</td></tr>}
+        <Card><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[1050px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Order / Recipient</th><th>Tracking</th><th>Courier</th><th>Destination</th><th>Warehouse route</th><th>Fee / COD</th><th>Status</th><th>Updated</th><th className="px-4">Action</th></tr></thead><tbody>
+          {isLoading && <tr><td colSpan={9} className="p-8 text-center">Loading shipments…</td></tr>}
           {error && <tr><td colSpan={8} className="p-8 text-center text-destructive">{(error as Error).message}</td></tr>}
           {!isLoading && filtered.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">No shipments yet. Create one from an order.</td></tr>}
-          {filtered.map((s: Row) => <tr key={s.id} className="border-t align-top"><td className="px-4 py-3"><p className="font-medium">#{s.order?.order_no ?? "—"}</p><p>{s.recipient_name}</p><p className="text-xs text-muted-foreground">{s.recipient_phone}</p></td><td className="py-3">{s.tracking_number ?? "—"}</td><td className="py-3">{s.courier?.name ?? "Unassigned"}</td><td className="py-3">{[s.address_line,s.city,s.region].filter(Boolean).join(", ")}</td><td className="py-3"><p>{formatKS(s.shipping_fee)}</p><p className="text-xs text-muted-foreground">COD {formatKS(s.cod_amount)}</p></td><td className="py-3"><Badge variant="outline" className={badgeClass[s.status] ?? ""}>{statusLabel[s.status] ?? s.status}</Badge></td><td className="py-3 text-xs text-muted-foreground">{formatDateTime(s.updated_at)}</td><td className="px-4 py-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => { setSelected(s); setEventNote(""); }}>Details</Button>{!["delivered","returned","cancelled"].includes(s.status) && <Select value="" onValueChange={v => void updateStatus(s,v)}><SelectTrigger className="h-8 w-32"><SelectValue placeholder="Update" /></SelectTrigger><SelectContent>{(nextStatuses[s.status] ?? []).map(v => <SelectItem key={v} value={v}>{statusLabel[v]}</SelectItem>)}</SelectContent></Select>}</div></td></tr>)}
+          {filtered.map((s: Row) => <tr key={s.id} className="border-t align-top"><td className="px-4 py-3"><p className="font-medium">#{s.order?.order_no ?? "—"}</p><p>{s.recipient_name}</p><p className="text-xs text-muted-foreground">{s.recipient_phone}</p></td><td className="py-3">{s.tracking_number ?? "—"}</td><td className="py-3">{s.courier?.name ?? "Unassigned"}</td><td className="py-3">{[s.address_line,s.city,s.region].filter(Boolean).join(", ")}</td><td className="py-3 text-xs">{s.origin?.name ?? "—"} → {s.destination_warehouse?.name ?? s.destination_branch?.name ?? "—"}</td><td className="py-3"><p>{formatKS(s.shipping_fee)}</p><p className="text-xs text-muted-foreground">COD {formatKS(s.cod_amount)}</p></td><td className="py-3"><Badge variant="outline" className={badgeClass[s.status] ?? ""}>{statusLabel[s.status] ?? s.status}</Badge></td><td className="py-3 text-xs text-muted-foreground">{formatDateTime(s.updated_at)}</td><td className="px-4 py-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => { setSelected(s); setEventNote(""); }}>Details</Button>{!["delivered","returned","cancelled"].includes(s.status) && <Select value="" onValueChange={v => void updateStatus(s,v)}><SelectTrigger className="h-8 w-32"><SelectValue placeholder="Update" /></SelectTrigger><SelectContent>{(nextStatuses[s.status] ?? []).map(v => <SelectItem key={v} value={v}>{statusLabel[v]}</SelectItem>)}</SelectContent></Select>}</div></td></tr>)}
         </tbody></table></CardContent></Card>
       </TabsContent>
       <TabsContent value="couriers"><Card><CardContent className="overflow-x-auto p-0"><table className="w-full text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Courier</th><th>Phone</th><th>Service area</th><th>Status</th></tr></thead><tbody>{couriers.map((c: Row) => <tr key={c.id} className="border-t"><td className="px-4 py-3 font-medium">{c.name}</td><td>{c.phone ?? "—"}</td><td>{c.service_area ?? "—"}</td><td><Badge variant="outline">{c.is_active ? "Active" : "Inactive"}</Badge></td></tr>)}{!couriers.length && <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">No couriers added</td></tr>}</tbody></table></CardContent></Card></TabsContent>
@@ -211,6 +226,8 @@ function DeliveryPage() {
     <Dialog open={shipmentOpen} onOpenChange={setShipmentOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Create delivery shipment</DialogTitle></DialogHeader><div className="grid gap-3 sm:grid-cols-2">
       <div className="space-y-1"><Label>Order</Label><Select value={orderId} onValueChange={v => { const o=orders.find((x:Row)=>x.id===v); setOrderId(v); setRecipient(o?.customer_name??""); setPhone(o?.customer_phone??""); setAddress(o?.customer?.address??""); setCity(o?.customer?.city??""); setRegion(o?.customer?.region??""); setCod(o?.payment_status==="paid"?"0":String(o?.balance_amount??o?.total??0)); }}><SelectTrigger><SelectValue placeholder="Select order" /></SelectTrigger><SelectContent>{orders.map((o:Row)=><SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Courier</Label><Select value={courierId} onValueChange={setCourierId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{couriers.filter((c:Row)=>c.is_active).map((c:Row)=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-1"><Label>Origin warehouse (optional)</Label><Select value={originWarehouseId} onValueChange={setOriginWarehouseId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not assigned</SelectItem>{warehouses.map((w:Row)=><SelectItem key={w.id} value={w.id}>{w.branch?.name ?? "Branch"} · {w.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-1"><Label>Destination warehouse (optional)</Label><Select value={destinationWarehouseId} onValueChange={setDestinationWarehouseId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not assigned</SelectItem>{warehouses.map((w:Row)=><SelectItem key={w.id} value={w.id}>{w.branch?.name ?? "Branch"} · {w.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Recipient</Label><Input value={recipient} onChange={e=>setRecipient(e.target.value)} /></div><div className="space-y-1"><Label>Phone</Label><Input value={phone} onChange={e=>setPhone(e.target.value)} /></div>
       <div className="space-y-1 sm:col-span-2"><Label>Address</Label><Textarea value={address} onChange={e=>setAddress(e.target.value)} /></div>
       <div className="space-y-1"><Label>City / Township</Label><Input value={city} onChange={e=>setCity(e.target.value)} /></div><div className="space-y-1"><Label>Region / State</Label><Input value={region} onChange={e=>setRegion(e.target.value)} /></div>

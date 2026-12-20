@@ -18,7 +18,6 @@ export const Route = createFileRoute("/_authenticated")({ component: AuthLayout 
 const titles: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/rates": "Rates & Calculator",
-  "/currencies": "Currency Management",
   "/products": "Products",
   "/bulk-variants": "Bulk Variants",
   "/calculator": "Product Calculator",
@@ -27,6 +26,7 @@ const titles: Record<string, string> = {
   "/delivery": "Delivery Management",
   "/delivery-returns": "Returns & Proof of Delivery",
   "/delivery-finance": "Delivery Finance & COD",
+  "/delivery-branches": "Branches & Warehouses",
   "/sales": "Manual Sales",
   "/vouchers": "Vouchers",
   "/customers": "Customers",
