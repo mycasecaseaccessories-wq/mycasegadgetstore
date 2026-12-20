@@ -38,6 +38,7 @@ function DeliveryReturnsPage() {
   const [podOpen, setPodOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [orderId, setOrderId] = useState("");
+  const [orderItemId, setOrderItemId] = useState("");
   const [shipmentId, setShipmentId] = useState("none");
   const [requestType, setRequestType] = useState("return");
   const [reason, setReason] = useState("");
@@ -58,6 +59,15 @@ function DeliveryReturnsPage() {
     enabled: allowed && !rolesLoading,
     queryFn: async () => {
       const { data, error } = await supabase.from("orders").select("id,order_no,customer_name,customer_phone").order("created_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const { data: orderItems = [] } = useQuery({
+    queryKey: ["delivery-returns-order-items", orderId],
+    enabled: allowed && !rolesLoading && !!orderId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("order_items").select("id,product_name,quantity,variant_id").eq("order_id", orderId);
       if (error) throw error;
       return data ?? [];
     },
@@ -101,14 +111,14 @@ function DeliveryReturnsPage() {
     if (!orderId || !reason.trim()) return toast.error("Order and return reason are required");
     setSaving(true);
     const { error } = await (supabase.from("delivery_return_requests" as any) as any).insert({
-      order_id: orderId, shipment_id: shipmentId === "none" ? null : shipmentId,
+      order_id: orderId, order_item_id: orderItemId || null, shipment_id: shipmentId === "none" ? null : shipmentId,
       request_type: requestType, reason: reason.trim(), customer_note: customerNote.trim() || null,
       status: "requested",
     });
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success(requestType === "return" ? "Return request created" : "Exchange request created");
-    setReturnOpen(false); setOrderId(""); setShipmentId("none"); setReason(""); setCustomerNote(""); await refresh();
+    setReturnOpen(false); setOrderId(""); setOrderItemId(""); setShipmentId("none"); setReason(""); setCustomerNote(""); await refresh();
   };
   const updateReturn = async (item: Row, status: string) => {
     const { error } = await (supabase.rpc as any)("transition_delivery_return", {
@@ -233,7 +243,8 @@ function DeliveryReturnsPage() {
       <DialogHeader><DialogTitle>Create return / exchange request</DialogTitle></DialogHeader>
       <div className="space-y-3">
         <div className="space-y-1"><Label>Request type</Label><Select value={requestType} onValueChange={setRequestType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="return">Return</SelectItem><SelectItem value="exchange">Exchange</SelectItem></SelectContent></Select></div>
-        <div className="space-y-1"><Label>Order</Label><Select value={orderId} onValueChange={v => { setOrderId(v); setShipmentId("none"); }}><SelectTrigger><SelectValue placeholder="Select order" /></SelectTrigger><SelectContent>{orders.map((o: Row) => <SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1"><Label>Order</Label><Select value={orderId} onValueChange={v => { setOrderId(v); setOrderItemId(""); setShipmentId("none"); }}><SelectTrigger><SelectValue placeholder="Select order" /></SelectTrigger><SelectContent>{orders.map((o: Row) => <SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1"><Label>Order item (optional)</Label><Select value={orderItemId || "none"} onValueChange={v => setOrderItemId(v === "none" ? "" : v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Whole order / not specified</SelectItem>{orderItems.map((item: Row) => <SelectItem key={item.id} value={item.id}>{item.product_name} · Qty {item.quantity}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label>Related shipment (optional)</Label><Select value={shipmentId} onValueChange={setShipmentId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">No shipment selected</SelectItem>{shipments.filter((s: Row) => s.order_id === orderId).map((s: Row) => <SelectItem key={s.id} value={s.id}>{s.tracking_number ?? s.recipient_name ?? s.id}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label>Reason</Label><Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="Damaged, incorrect item, size / compatibility issue…" /></div>
         <div className="space-y-1"><Label>Customer note</Label><Textarea value={customerNote} onChange={e => setCustomerNote(e.target.value)} placeholder="Optional details" /></div>
