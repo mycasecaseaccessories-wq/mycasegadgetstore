@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Activity, AlertTriangle, Bot, PackageCheck, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, Bot } from "lucide-react";
 import { RequireAdmin } from "@/components/RequireAdmin";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
