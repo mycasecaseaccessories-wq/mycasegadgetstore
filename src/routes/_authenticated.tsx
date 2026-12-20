@@ -24,6 +24,7 @@ const titles: Record<string, string> = {
   "/orders": "Orders",
   "/preorders": "Preorder Management",
   "/delivery": "Delivery Management",
+  "/delivery-returns": "Returns & Proof of Delivery",
   "/sales": "Manual Sales",
   "/vouchers": "Vouchers",
   "/customers": "Customers",
