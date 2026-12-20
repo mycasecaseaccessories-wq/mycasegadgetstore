@@ -90,7 +90,7 @@ function DeliveryAutomationPage() {
     <Card className="border-amber-500/30 bg-amber-500/5">
       <CardContent className="flex gap-3 pt-5 text-sm">
         <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
-        <p>Only the COD task and return-request hooks are currently implemented. Other automations remain locked until their required business rules and item mappings are completed. No legacy stock fields are modified.</p>
+        <p>Shipment creation uses configured warehouse/courier defaults and eligible in-stock order items. Warehouse deduction requires an exact order-item-to-warehouse-stock match at pickup. COD, returns and courier remittance remain staff-confirmed tasks; in-app alerts are optional. No legacy stock fields are modified.</p>
       </CardContent>
     </Card>
     {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
