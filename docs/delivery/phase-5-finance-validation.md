@@ -36,7 +36,8 @@ Date: 20 Dec 2026
 ### Delivery Finance workspace
 - Added a Delivery Finance navigation item and authenticated route.
 - COD reconciliation ledger with collection, remittance, fee, actual receipt and variance.
-- Courier payout ledger and mark-paid / void actions.\n- Per-settlement immutable COD audit history is visible from the finance ledger.
+- Courier payout ledger and mark-paid / void actions.
+- Per-settlement immutable COD audit history is visible from the finance ledger.
 - Search, status and date-range filters.
 - Summary cards for collected COD, net remitted, outstanding/unmatched COD, variance and paid courier payouts.
 - CSV exports for COD reconciliation and courier payouts.
