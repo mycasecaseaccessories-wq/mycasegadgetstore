@@ -55,25 +55,30 @@ Refund/void states are retained for exception handling. COD settlement is intent
 - No stock reservation, sales, payment, or preorder state is modified by this migration.
 - The migration is additive and intended for the test database first.
 
-## Phase 3 integration work
+## Phase 3 integration work — implemented
 
-1. Add Delivery Management navigation and route in the existing authenticated layout.
-2. Build courier directory and shipment create/edit screens.
-3. Link normal Orders to one or multiple shipments.
-4. Add timeline events on each status transition.
-5. Add COD settlement entry and reconciliation reports.
-6. Add customer-safe tracking endpoint after security review.
-7. Add rider workflows after role and access design.
-8. Add compatibility mapping between legacy order delivery fields and shipment status.
+- Added an authenticated Delivery Management route and sidebar navigation.
+- Added shipment list, search and status filtering, summary cards, and shipment creation from an existing order.
+- Loads recipient address from the linked customer record; COD defaults to the unpaid balance when available.
+- Added courier directory creation and courier assignment.
+- Added status updates with a delivery event timeline.
+- Added COD collection entry and a COD ledger view.
+- Existing Orders and Preorder Management pages were not rewritten.
 
-## Validation checklist before any production rollout
+## Test database validation — 20 Dec 2026
 
-- Apply migration to an active test database only.
-- Confirm four tables, indexes, constraints, and RLS policies exist.
-- Verify anonymous SELECT/INSERT is denied.
-- Verify authenticated non-staff cannot read or mutate delivery tables.
-- Verify admin/staff CRUD succeeds.
-- Verify tracking number uniqueness and invalid status/negative amount checks.
-- Verify deleting an order cascades its shipments/events only as specified; COD rows restrict shipment deletion.
-- Run Supabase security/performance/health issues after migration.
-- Run frontend build and end-to-end order/preorder regression tests before production.
+- Applied the additive delivery schema to the dedicated test project only.
+- Confirmed the four delivery tables exist with RLS enabled.
+- Confirmed one admin/staff policy per table.
+- Confirmed anon has no SELECT privilege on the four tables.
+- Audited table grants and removed authenticated TRUNCATE, REFERENCES, and TRIGGER privileges; authenticated retains CRUD, subject to RLS.
+- Production project remains untouched.
+- The test database currently has no representative order/customer data, so full UI CRUD, role-based user testing, and Orders/Preorder regression tests still need a seeded test account/data set.
+
+## Remaining before production rollout
+
+1. Verify authenticated admin/staff CRUD and non-staff denial using dedicated test accounts.
+2. Seed non-production order/customer fixtures and test shipment creation, timeline, COD, and error paths.
+3. Run full Orders and Preorder regression checks.
+4. Review Supabase security/performance/health findings.
+5. Only then prepare a separate, explicitly approved production migration.
