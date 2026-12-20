@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Truck, CheckCircle2, Clock3, AlertTriangle, RotateCcw, Wallet } from "lucide-react";
-import { RequireAdmin } from "@/components/RequireAdmin";
 import { supabase } from "@/integrations/supabase/client";
 import { useRoles } from "@/lib/roles";
 import { formatKS } from "@/lib/format";
@@ -12,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/delivery-reports")({
-  component: () => <RequireAdmin><DeliveryReportsPage /></RequireAdmin>,
+  component: DeliveryReportsPage,
 });
 
 type Shipment = {
