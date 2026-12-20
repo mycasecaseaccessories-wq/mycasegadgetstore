@@ -254,7 +254,7 @@ function ProductPage() {
                   Out of stock
                 </Badge>
               ) : (
-                <Badge variant="outline" className="bg-green-500/10 text-green-600">
+                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600">
                   <Check className="mr-1 h-3 w-3" />
                   In stock ({activeStock})
                 </Badge>
@@ -380,7 +380,7 @@ function ProductPage() {
                       <div>
                         <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /><p className="text-sm font-semibold">Your selection</p></div>
                         <p className="mt-1 text-xs text-muted-foreground">{activeColor}{activeVariant.size ? ` · ${activeVariant.size}` : ""} · {formatKS(vPrice)}</p>
-                        <Badge variant="outline" className={vFulfillment === "PREORDER" ? "mt-1 bg-amber-500/10 text-amber-700" : "mt-1 bg-green-500/10 text-green-600"}>
+                        <Badge variant="outline" className={vFulfillment === "PREORDER" ? "mt-1 bg-amber-500/10 text-amber-700" : "mt-1 bg-emerald-500/10 text-emerald-600"}>
                           {vFulfillment === "PREORDER" ? "Pre-order" : vStock > 0 ? `${vStock} in stock` : "Out of stock"}
                         </Badge>
                       </div>
@@ -411,7 +411,7 @@ function ProductPage() {
           </div>
         </div>
 
-        <section className="mt-10 border-y border-[#dfe6e1] py-8">
+        <section className="mt-10 border-y border-border py-8">
           <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
             <div>
               <h2 className="text-sm font-bold uppercase tracking-[0.16em]">Product details</h2>

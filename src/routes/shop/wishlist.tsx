@@ -37,7 +37,7 @@ function WishlistPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-[#dfe6e1]">
+      <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
           <Link to="/shop" className="text-base font-black tracking-[0.22em]">
             MY CASE
@@ -61,8 +61,8 @@ function WishlistPage() {
           Wishlist
         </h1>
         {ids.length === 0 ? (
-          <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-[#cbd8cf] px-5 py-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e4f2e9] text-[#247a62]">
+          <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-border px-5 py-16 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
               <ShoppingBag className="h-5 w-5" />
             </div>
             <h2 className="mt-4 font-bold">Nothing saved yet.</h2>
@@ -71,7 +71,7 @@ function WishlistPage() {
             </p>
             <Button
               asChild
-              className="mt-5 rounded-full bg-[#18211f] text-white hover:bg-[#247a62]"
+              className="mt-5 rounded-full bg-[var(--brand-navy)] text-white hover:bg-primary"
             >
               <Link to="/shop">Explore products</Link>
             </Button>

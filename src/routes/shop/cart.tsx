@@ -173,8 +173,8 @@ function CartPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f8f6] dark:bg-background">
-      <header className="border-b border-[#dfe6e1] bg-[#f7f8f6]/95 px-4 py-4 backdrop-blur dark:bg-background/95">
+    <div className="min-h-screen bg-background dark:bg-background">
+      <header className="border-b border-border bg-background/95 px-4 py-4 backdrop-blur dark:bg-background/95">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <Link to="/shop" className="text-base font-black tracking-[0.22em]">
             MY CASE
@@ -194,7 +194,7 @@ function CartPage() {
         </Button>
         <div className="mb-6 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#247a62]">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
               Ready when you are
             </p>
             <h1 className="mt-2 text-3xl font-black tracking-[-0.03em]">Your cart</h1>
@@ -210,7 +210,7 @@ function CartPage() {
           {items.length === 0 && (
             <Card className="rounded-2xl border-dashed shadow-none">
               <CardContent className="flex flex-col items-center p-12 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e4f2e9] text-[#247a62]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <ShoppingBag className="h-6 w-6" />
                 </div>
                 <h2 className="mt-4 font-bold text-foreground">
@@ -221,7 +221,7 @@ function CartPage() {
                 </p>
                 <Button
                   asChild
-                  className="mt-5 rounded-full bg-[#18211f] text-white hover:bg-[#247a62]"
+                  className="mt-5 rounded-full bg-[var(--brand-navy)] text-white hover:bg-primary"
                 >
                   <Link to="/shop">Explore products</Link>
                 </Button>
@@ -229,7 +229,7 @@ function CartPage() {
             </Card>
           )}
           {items.map((i) => (
-            <Card key={i.id} className="rounded-2xl border-[#dfe6e1] shadow-none">
+            <Card key={i.id} className="rounded-2xl border-border shadow-none">
               <CardContent className="flex items-center gap-3 p-3 sm:p-4">
                 <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-24 sm:w-24">
                   <StorageImage
@@ -303,7 +303,7 @@ function CartPage() {
         </div>
 
         {items.length > 0 && (
-          <Card className="mt-6 rounded-2xl border-[#dfe6e1] shadow-none lg:ml-auto lg:max-w-md">
+          <Card className="mt-6 rounded-2xl border-border shadow-none lg:ml-auto lg:max-w-md">
             <CardContent className="space-y-3 p-4">
               {!user && (
                 <div className="rounded-lg border border-dashed p-3 text-sm">
