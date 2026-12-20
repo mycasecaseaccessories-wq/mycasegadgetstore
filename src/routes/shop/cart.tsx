@@ -274,6 +274,7 @@ function CartPage() {
                     size="icon"
                     variant="outline"
                     className="h-7 w-7"
+                    aria-label={`Decrease quantity of ${i.name}`}
                     onClick={() => updateQty(i.id, i.qty - 1)}
                   >
                     <Minus className="h-3 w-3" />
@@ -283,6 +284,7 @@ function CartPage() {
                     size="icon"
                     variant="outline"
                     className="h-7 w-7"
+                    aria-label={`Increase quantity of ${i.name}`}
                     onClick={() => updateQty(i.id, i.qty + 1)}
                   >
                     <Plus className="h-3 w-3" />
