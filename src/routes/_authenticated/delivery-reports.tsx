@@ -32,6 +32,7 @@ type Settlement = {
   remitted_amount: number | string | null;
   variance_amount: number | string | null;
   created_at: string;
+  collected_at: string | null;
 };
 
 const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -48,7 +49,7 @@ function DeliveryReportsPage() {
     enabled: allowed && !loading && Boolean(from && to && from <= to),
     queryFn: async () => {
       const { data, error } = await (supabase.from("delivery_shipments" as any) as any)
-        .select("id,status,created_at,delivered_at,shipping_fee,cod_amount,courier:delivery_couriers(name),branch:delivery_branches(name)")
+        .select("id,status,created_at,delivered_at,shipping_fee,cod_amount,courier:delivery_couriers(name),branch:delivery_branches!delivery_shipments_destination_branch_id_fkey(name)")
         .gte("created_at", `${from}T00:00:00`)
         .lte("created_at", `${to}T23:59:59.999`)
         .order("created_at", { ascending: false });
@@ -62,9 +63,9 @@ function DeliveryReportsPage() {
     enabled: allowed && !loading && Boolean(from && to && from <= to),
     queryFn: async () => {
       const { data, error } = await (supabase.from("delivery_cod_settlements" as any) as any)
-        .select("shipment_id,amount,status,remitted_amount,variance_amount,created_at")
-        .gte("created_at", `${from}T00:00:00`)
-        .lte("created_at", `${to}T23:59:59.999`);
+        .select("shipment_id,amount,status,remitted_amount,variance_amount,created_at,collected_at")
+        .gte("collected_at", `${from}T00:00:00`)
+        .lte("collected_at", `${to}T23:59:59.999`);
       if (error) throw error;
       return (data ?? []) as Settlement[];
     },
