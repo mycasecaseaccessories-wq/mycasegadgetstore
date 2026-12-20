@@ -41,4 +41,4 @@ jobs:
         run: npm run check
 
       - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=moderate
