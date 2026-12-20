@@ -40,6 +40,7 @@ function DeliveryReturnsPage() {
   const [receivedBy, setReceivedBy] = useState("");
   const [relation, setRelation] = useState("");
   const [proofUrl, setProofUrl] = useState("");
+  const [proofFile, setProofFile] = useState<File | null>(null);
   const [signatureUrl, setSignatureUrl] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -115,7 +116,7 @@ function DeliveryReturnsPage() {
   };
   const openPod = (shipment?: Row) => {
     setPodShipmentId(shipment?.id ?? ""); setReceivedBy(shipment?.recipient_name ?? "");
-    setRelation(""); setProofUrl(""); setSignatureUrl(""); setLatitude(""); setLongitude(""); setPodNote(""); setPodOpen(true);
+    setRelation(""); setProofUrl(""); setProofFile(null); setSignatureUrl(""); setLatitude(""); setLongitude(""); setPodNote(""); setPodOpen(true);
   };
   const savePod = async () => {
     if (!podShipmentId || !receivedBy.trim()) return toast.error("Shipment and receiver name are required");
@@ -124,16 +125,41 @@ function DeliveryReturnsPage() {
     const lng = longitude.trim() ? Number(longitude) : null;
     if ((lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) || (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180))) return toast.error("GPS coordinates are invalid");
     setSaving(true);
-    const { error } = await (supabase.rpc as any)("record_delivery_proof", {
-      p_shipment_id: podShipmentId, p_received_by: receivedBy.trim(),
-      p_recipient_relation: relation.trim() || null, p_proof_image_url: proofUrl.trim() || null,
-      p_signature_image_url: signatureUrl.trim() || null, p_latitude: lat, p_longitude: lng,
-      p_note: podNote.trim() || null, p_delivered_at: new Date().toISOString(),
-    });
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success("Proof of delivery saved; shipment marked delivered");
-    setPodOpen(false); await refresh();
+    let uploadedPath: string | null = null;
+    try {
+      if (proofFile) {
+        const { data: authData } = await supabase.auth.getUser();
+        const safeName = proofFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        uploadedPath = `${authData.user?.id ?? "staff"}/${crypto.randomUUID()}-${safeName}`;
+        const { error: uploadError } = await supabase.storage.from("delivery-proofs").upload(uploadedPath, proofFile, {
+          cacheControl: "3600", upsert: false, contentType: proofFile.type,
+        });
+        if (uploadError) throw uploadError;
+      }
+      const { error } = await (supabase.rpc as any)("record_delivery_proof", {
+        p_shipment_id: podShipmentId, p_received_by: receivedBy.trim(),
+        p_recipient_relation: relation.trim() || null, p_proof_image_url: uploadedPath || proofUrl.trim() || null,
+        p_signature_image_url: signatureUrl.trim() || null, p_latitude: lat, p_longitude: lng,
+        p_note: podNote.trim() || null, p_delivered_at: new Date().toISOString(),
+      });
+      if (error) {
+        if (uploadedPath) await supabase.storage.from("delivery-proofs").remove([uploadedPath]);
+        throw error;
+      }
+      toast.success("Proof of delivery saved; shipment marked delivered");
+      setPodOpen(false); await refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save proof of delivery");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEvidence = async (path: string) => {
+    if (/^https?:\\/\\//i.test(path)) { window.open(path, "_blank", "noopener,noreferrer"); return; }
+    const { data, error } = await supabase.storage.from("delivery-proofs").createSignedUrl(path, 60);
+    if (error || !data?.signedUrl) return toast.error(error?.message ?? "Could not open evidence");
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   };
 
   if (rolesLoading) return <div className="p-8 text-center text-muted-foreground">Checking access…</div>;
@@ -189,7 +215,7 @@ function DeliveryReturnsPage() {
             {proofs.map((p: Row) => <tr key={p.id} className="border-t align-top">
               <td className="px-4 py-3"><p className="font-medium">#{p.shipment?.order?.order_no ?? "—"}</p><p className="text-xs text-muted-foreground">{p.shipment?.tracking_number ?? "No tracking"}</p></td>
               <td className="py-3">{p.received_by}{p.recipient_relation && <p className="text-xs text-muted-foreground">{p.recipient_relation}</p>}</td>
-              <td className="py-3">{p.proof_image_url ? <a className="text-primary underline" href={p.proof_image_url} target="_blank" rel="noreferrer">Photo</a> : "—"}{p.signature_image_url ? <a className="ml-2 text-primary underline" href={p.signature_image_url} target="_blank" rel="noreferrer">Signature</a> : null}</td>
+              <td className="py-3">{p.proof_image_url ? <button className="text-primary underline" onClick={() => void openEvidence(p.proof_image_url)}>Photo</button> : "—"}{p.signature_image_url ? <a className="ml-2 text-primary underline" href={p.signature_image_url} target="_blank" rel="noreferrer">Signature</a> : null}</td>
               <td className="py-3">{p.latitude != null && p.longitude != null ? `${p.latitude}, ${p.longitude}` : "—"}</td>
               <td className="py-3 text-xs text-muted-foreground">{formatDateTime(p.delivered_at)}</td>
             </tr>)}
@@ -217,7 +243,7 @@ function DeliveryReturnsPage() {
         <div className="space-y-1 sm:col-span-2"><Label>Shipment</Label><Select value={podShipmentId} onValueChange={v => { setPodShipmentId(v); const s = shipments.find((x: Row) => x.id === v); if (s?.recipient_name) setReceivedBy(s.recipient_name); }}><SelectTrigger><SelectValue placeholder="Select shipment" /></SelectTrigger><SelectContent>{shipments.filter((s: Row) => s.status !== "delivered" && !proofs.some((p: Row) => p.shipment_id === s.id)).map((s: Row) => <SelectItem key={s.id} value={s.id}>#{s.order?.order_no ?? "—"} · {s.tracking_number ?? s.recipient_name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label>Received by</Label><Input value={receivedBy} onChange={e => setReceivedBy(e.target.value)} /></div>
         <div className="space-y-1"><Label>Relationship</Label><Input value={relation} onChange={e => setRelation(e.target.value)} placeholder="Customer / family / staff" /></div>
-        <div className="space-y-1 sm:col-span-2"><Label>Delivery photo URL (optional)</Label><Input value={proofUrl} onChange={e => setProofUrl(e.target.value)} placeholder="https://…" /></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Upload delivery photo / file (private)</Label><Input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setProofFile(e.target.files?.[0] ?? null)} /><p className="text-xs text-muted-foreground">JPG, PNG, WEBP or PDF · Max 10 MB. Stored in private delivery evidence storage.</p></div>\n        <div className="space-y-1 sm:col-span-2"><Label>Or external photo URL (optional)</Label><Input value={proofUrl} onChange={e => setProofUrl(e.target.value)} placeholder="https://…" /></div>
         <div className="space-y-1 sm:col-span-2"><Label>Signature image URL (optional)</Label><Input value={signatureUrl} onChange={e => setSignatureUrl(e.target.value)} placeholder="https://…" /></div>
         <div className="space-y-1"><Label>GPS latitude (optional)</Label><Input value={latitude} onChange={e => setLatitude(e.target.value)} placeholder="16.8661" /></div>
         <div className="space-y-1"><Label>GPS longitude (optional)</Label><Input value={longitude} onChange={e => setLongitude(e.target.value)} placeholder="96.1951" /></div>
