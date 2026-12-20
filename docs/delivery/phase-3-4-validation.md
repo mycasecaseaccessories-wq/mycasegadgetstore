@@ -46,7 +46,7 @@ Implemented:
 ### Phase 4 test results
 - Staff role successfully advanced a temporary exchange request through approval, pickup, receipt, inspection, exchange and completion. Invalid terminal-state rewrite was rejected.
 - POD RPC created a proof record from an out-for-delivery shipment, marked it delivered and appended the delivered timeline event. Direct POD capture from an ineligible status is rejected.
-- POD UPDATE was rejected (append-only).
+- POD UPDATE was rejected (append-only).\n- Phase 5 COD collection, remittance and reconciliation are described separately in `docs/delivery/phase-5-finance-validation.md`.
 - Non-staff and anonymous read/write checks were denied.
 - Invalid coordinates and duplicate POD are constrained by database checks/unique shipment reference.
 - All test fixtures were rolled back.
