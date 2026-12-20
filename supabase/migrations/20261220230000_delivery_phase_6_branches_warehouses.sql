@@ -78,11 +78,13 @@ revoke all on function public.post_delivery_warehouse_movement(uuid,uuid,text,nu
 grant execute on function public.post_delivery_warehouse_movement(uuid,uuid,text,numeric,text,text) to authenticated;
 create or replace function public.complete_delivery_warehouse_transfer(p_transfer_id uuid)
 returns void language plpgsql security definer set search_path = public, private as $$
-declare v public.delivery_warehouse_transfers%rowtype; i record; s public.delivery_warehouse_stock%rowtype; v_dest uuid;
+declare v public.delivery_warehouse_transfers%rowtype; i record; s public.delivery_warehouse_stock%rowtype; v_dest uuid; v_item_count integer;
 begin
  if not (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role)) then raise exception 'Staff access required'; end if;
  select * into v from public.delivery_warehouse_transfers where id=p_transfer_id for update;
  if not found or v.status <> 'in_transit' then raise exception 'Only in-transit transfers can be completed'; end if;
+ select count(*) into v_item_count from public.delivery_warehouse_transfer_items where transfer_id=p_transfer_id;
+ if v_item_count=0 then raise exception 'Transfer must contain at least one item'; end if;
  for i in select * from public.delivery_warehouse_transfer_items where transfer_id=p_transfer_id loop
   select * into s from public.delivery_warehouse_stock where warehouse_id=v.source_warehouse_id and product_id is not distinct from i.product_id and variant_id is not distinct from i.variant_id and sku is not distinct from i.sku and item_name=i.item_name for update;
   if not found or s.quantity < i.quantity then raise exception 'Insufficient source stock for %',i.item_name; end if;
@@ -103,11 +105,11 @@ create policy delivery_warehouse_stock_insert on public.delivery_warehouse_stock
 revoke update, delete, truncate on public.delivery_warehouse_stock from authenticated;
 drop policy if exists "delivery_warehouse_transfers staff manage" on public.delivery_warehouse_transfers;
 create policy delivery_warehouse_transfers_read on public.delivery_warehouse_transfers for select to authenticated using (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
-create policy delivery_warehouse_transfers_insert on public.delivery_warehouse_transfers for insert to authenticated with check (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+create policy delivery_warehouse_transfers_insert on public.delivery_warehouse_transfers for insert to authenticated with check ((private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role)) and status in ('draft','in_transit'));
 revoke update, delete, truncate on public.delivery_warehouse_transfers from authenticated;
 drop policy if exists "delivery_warehouse_transfer_items staff manage" on public.delivery_warehouse_transfer_items;
 create policy delivery_warehouse_transfer_items_read on public.delivery_warehouse_transfer_items for select to authenticated using (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
-create policy delivery_warehouse_transfer_items_insert on public.delivery_warehouse_transfer_items for insert to authenticated with check (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+create policy delivery_warehouse_transfer_items_insert on public.delivery_warehouse_transfer_items for insert to authenticated with check ((private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role)) and exists (select 1 from public.delivery_warehouse_transfers t where t.id=transfer_id and t.status in ('draft','in_transit')));
 revoke update, delete, truncate on public.delivery_warehouse_transfer_items from authenticated;
 comment on table public.delivery_warehouse_stock is 'Warehouse-local stock ledger, separate from legacy product stock_in/sold_qty; no backfill.';
 comment on table public.delivery_warehouse_movements is 'Immutable warehouse stock movement audit log.';
