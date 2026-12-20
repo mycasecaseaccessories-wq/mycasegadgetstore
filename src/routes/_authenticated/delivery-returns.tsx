@@ -104,13 +104,9 @@ function DeliveryReturnsPage() {
     setReturnOpen(false); setOrderId(""); setShipmentId("none"); setReason(""); setCustomerNote(""); await refresh();
   };
   const updateReturn = async (item: Row, status: string) => {
-    const now = new Date().toISOString();
-    const patch: Row = { status, resolution_note: resolutionNote.trim() || item.resolution_note || null, updated_at: now };
-    if (["approved", "rejected"].includes(status)) patch.reviewed_by = (await supabase.auth.getUser()).data.user?.id ?? null;
-    if (status === "approved") patch.approved_at = now;
-    if (status === "received") patch.received_at = now;
-    if (["completed", "exchanged", "refunded"].includes(status)) patch.completed_at = now;
-    const { error } = await (supabase.from("delivery_return_requests" as any) as any).update(patch).eq("id", item.id);
+    const { error } = await (supabase.rpc as any)("transition_delivery_return", {
+      p_request_id: item.id, p_new_status: status, p_resolution_note: resolutionNote.trim() || null,
+    });
     if (error) return toast.error(error.message);
     toast.success("Return / exchange status updated"); setResolutionNote(""); await refresh();
   };
@@ -222,7 +218,7 @@ function DeliveryReturnsPage() {
           </tbody>
         </table></CardContent></Card>
         <div className="flex flex-wrap gap-2">
-          {shipments.filter((s: Row) => s.status !== "delivered" && s.status !== "cancelled" && !proofs.some((p: Row) => p.shipment_id === s.id)).slice(0,8).map((s: Row) => <Button key={s.id} size="sm" variant="outline" onClick={() => openPod(s)}><PackageCheck className="mr-2 h-4 w-4" />#{s.order?.order_no ?? "—"} · {s.tracking_number ?? s.recipient_name}</Button>)}
+          {shipments.filter((s: Row) => ["out_for_delivery", "delivery_failed"].includes(s.status) && !proofs.some((p: Row) => p.shipment_id === s.id)).slice(0,8).map((s: Row) => <Button key={s.id} size="sm" variant="outline" onClick={() => openPod(s)}><PackageCheck className="mr-2 h-4 w-4" />#{s.order?.order_no ?? "—"} · {s.tracking_number ?? s.recipient_name}</Button>)}
         </div>
       </TabsContent>
     </Tabs>
@@ -240,7 +236,7 @@ function DeliveryReturnsPage() {
     <Dialog open={podOpen} onOpenChange={setPodOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
       <DialogHeader><DialogTitle>Record proof of delivery</DialogTitle></DialogHeader>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1 sm:col-span-2"><Label>Shipment</Label><Select value={podShipmentId} onValueChange={v => { setPodShipmentId(v); const s = shipments.find((x: Row) => x.id === v); if (s?.recipient_name) setReceivedBy(s.recipient_name); }}><SelectTrigger><SelectValue placeholder="Select shipment" /></SelectTrigger><SelectContent>{shipments.filter((s: Row) => s.status !== "delivered" && !proofs.some((p: Row) => p.shipment_id === s.id)).map((s: Row) => <SelectItem key={s.id} value={s.id}>#{s.order?.order_no ?? "—"} · {s.tracking_number ?? s.recipient_name}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1 sm:col-span-2"><Label>Shipment</Label><Select value={podShipmentId} onValueChange={v => { setPodShipmentId(v); const s = shipments.find((x: Row) => x.id === v); if (s?.recipient_name) setReceivedBy(s.recipient_name); }}><SelectTrigger><SelectValue placeholder="Select shipment" /></SelectTrigger><SelectContent>{shipments.filter((s: Row) => ["out_for_delivery", "delivery_failed"].includes(s.status) && !proofs.some((p: Row) => p.shipment_id === s.id)).map((s: Row) => <SelectItem key={s.id} value={s.id}>#{s.order?.order_no ?? "—"} · {s.tracking_number ?? s.recipient_name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label>Received by</Label><Input value={receivedBy} onChange={e => setReceivedBy(e.target.value)} /></div>
         <div className="space-y-1"><Label>Relationship</Label><Input value={relation} onChange={e => setRelation(e.target.value)} placeholder="Customer / family / staff" /></div>
         <div className="space-y-1 sm:col-span-2"><Label>Upload delivery photo / file (private)</Label><Input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setProofFile(e.target.files?.[0] ?? null)} /><p className="text-xs text-muted-foreground">JPG, PNG, WEBP or PDF · Max 10 MB. Stored in private delivery evidence storage.</p></div>\n        <div className="space-y-1 sm:col-span-2"><Label>Or external photo URL (optional)</Label><Input value={proofUrl} onChange={e => setProofUrl(e.target.value)} placeholder="https://…" /></div>
