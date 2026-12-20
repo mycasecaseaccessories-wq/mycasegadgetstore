@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Truck, PackageCheck, Wallet, RefreshCw, Users, MapPin } from "lucide-react";
+import { Plus, Search, Truck, PackageCheck, Wallet, RefreshCw, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRoles } from "@/lib/roles";
 import { formatKS, formatDateTime } from "@/lib/format";
@@ -148,7 +148,7 @@ function DeliveryPage() {
     const { error } = await (supabase.from("delivery_couriers" as any) as any).insert({ name: courierName.trim(), phone: courierPhone.trim() || null, service_area: courierArea.trim() || null });
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success("Courier added"); setCourierOpen(false); setCourierName(""); setCourierPhone(""); setCourierArea(); await refresh();
+    toast.success("Courier added"); setCourierOpen(false); setCourierName(""); setCourierPhone(""); setCourierArea(""); await refresh();
   };
   const updateStatus = async (shipment: Row, next: string) => {
     const { error } = await (supabase.from("delivery_shipments" as any) as any).update({
