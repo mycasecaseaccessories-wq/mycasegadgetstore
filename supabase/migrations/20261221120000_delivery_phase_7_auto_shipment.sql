@@ -40,7 +40,7 @@ begin
    insert into public.delivery_shipments(order_id,order_item_id,courier_id,origin_warehouse_id,tracking_number,recipient_name,recipient_phone,address_line,city,region,shipping_fee,cod_amount,delivery_note)
    values(new.id,v_item.id,v_courier,v_warehouse,'AUTO-'||v_order_no||'-'||left(v_item.id::text,8),
     new.customer_name,coalesce(v_customer.phone,new.customer_phone),v_customer.address,v_customer.city,v_customer.region,0,
-    case when new.payment_status='paid' then 0 else greatest(0,coalesce(new.balance_amount,new.total,0)) end,
+    0,
     'Automatically created from order processing. Verify address and COD before dispatch.');
    v_created:=v_created+1;
   end if;
