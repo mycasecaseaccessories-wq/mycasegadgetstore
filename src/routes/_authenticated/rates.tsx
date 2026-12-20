@@ -83,7 +83,6 @@ function RatesPage() {
     },
   });
 
-  const latest = rates[0];
   const latestRateBySource = (nextSource: string) =>
     rates.find((rate) => rate.source === nextSource);
 
