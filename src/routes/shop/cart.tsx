@@ -230,7 +230,7 @@ function CartPage() {
           )}
           {items.map((i) => (
             <Card key={i.id} className="rounded-2xl border-border shadow-none">
-              <CardContent className="flex items-center gap-3 p-3 sm:p-4">
+              <CardContent className="cart-line flex items-center gap-3 p-3 sm:p-4">
                 <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-24 sm:w-24">
                   <StorageImage
                     src={i.image_url}
@@ -269,11 +269,12 @@ function CartPage() {
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="cart-line-controls flex items-center gap-1">
                   <Button
                     size="icon"
                     variant="outline"
                     className="h-7 w-7"
+                    aria-label={`Decrease quantity of ${i.name}`}
                     onClick={() => updateQty(i.id, i.qty - 1)}
                   >
                     <Minus className="h-3 w-3" />
@@ -283,12 +284,13 @@ function CartPage() {
                     size="icon"
                     variant="outline"
                     className="h-7 w-7"
+                    aria-label={`Increase quantity of ${i.name}`}
                     onClick={() => updateQty(i.id, i.qty + 1)}
                   >
                     <Plus className="h-3 w-3" />
                   </Button>
                 </div>
-                <p className="w-24 text-right text-sm font-bold">{formatKS(i.price * i.qty)}</p>
+                <p className="cart-line-total w-24 text-right text-sm font-bold">{formatKS(i.price * i.qty)}</p>
                 <Button
                   size="icon"
                   variant="ghost"

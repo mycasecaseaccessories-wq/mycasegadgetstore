@@ -334,3 +334,138 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* MY CASE Phase 4 — responsive storefront polish and accessible interaction states. */
+html {
+  scroll-padding-top: 6rem;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  min-width: 320px;
+  overflow-x: clip;
+}
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(a, button, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+:where(button, [role="button"], a) {
+  touch-action: manipulation;
+}
+img {
+  max-width: 100%;
+}
+.motion-page,
+.motion-page > section,
+.motion-page main {
+  min-width: 0;
+}
+#collection {
+  scroll-margin-top: 8rem;
+}
+@media (max-width: 639px) {
+  .motion-hero {
+    gap: 1.5rem;
+    padding-top: 2rem;
+    padding-bottom: 2.5rem;
+  }
+  .motion-hero h1 {
+    font-size: clamp(2.25rem, 10vw, 3.25rem);
+    line-height: 1.04;
+  }
+  .motion-hero-art {
+    min-height: 16rem;
+    border-radius: 1.5rem;
+  }
+  .motion-section {
+    padding-bottom: 2.5rem;
+  }
+  #collection {
+    padding-top: 2.5rem;
+    padding-bottom: 3rem;
+  }
+  #collection h2 {
+    font-size: clamp(1.65rem, 7vw, 2rem);
+    line-height: 1.15;
+  }
+  #collection select {
+    max-width: min(58vw, 13rem);
+    text-overflow: ellipsis;
+  }
+  .motion-product {
+    min-width: 0;
+  }
+  .motion-product h3,
+  .motion-product p {
+    overflow-wrap: anywhere;
+  }
+  .motion-product button {
+    min-height: 2.5rem;
+  }
+  .cart-line {
+    display: grid !important;
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .cart-line > :first-child {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+  .cart-line-controls {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+  .cart-line-total {
+    grid-column: 3;
+    grid-row: 2;
+    width: auto !important;
+    align-self: center;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .cart-line > button[aria-label^="Remove"] {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .cart-line .min-w-0 {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .cart-line > :first-child {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .cart-line button {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .motion-hero {
+    gap: 2rem;
+  }
+  #collection .grid {
+    column-gap: 1rem;
+  }
+}
+@media (hover: none) {
+  .motion-card:hover,
+  .motion-product:hover {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+}

@@ -18,7 +18,7 @@ export const Route = createFileRoute("/shop/p/$id")({ component: ProductPage });
 function ProductPage() {
   const { id } = Route.useParams();
 
-  const { data: product } = useQuery({
+  const { data: product, isLoading: productLoading, isError: productError } = useQuery({
     queryKey: ["public-product", id],
     queryFn: async () =>
       (
@@ -64,7 +64,32 @@ function ProductPage() {
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
 
-  if (!product) return <div className="p-8 text-center text-muted-foreground">Loading…</div>;
+  if (productLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center px-4" role="status" aria-live="polite">
+        <p className="text-sm text-muted-foreground">Loading product details…</p>
+      </div>
+    );
+  }
+
+  if (productError || !product) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center bg-background px-4">
+        <Card className="w-full max-w-md text-center">
+          <CardContent className="space-y-4 p-8">
+            <AlertTriangle className="mx-auto h-10 w-10 text-muted-foreground" />
+            <div role="alert">
+              <h1 className="text-xl font-bold">Product unavailable</h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                This product could not be loaded. Please return to the shop and try again.
+              </p>
+            </div>
+            <Button asChild><Link to="/shop">Back to shop</Link></Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const galleryImages = Array.from(new Set([
     product.image_url,
