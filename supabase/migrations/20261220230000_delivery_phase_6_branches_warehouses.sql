@@ -97,6 +97,18 @@ begin
 end $$;
 revoke all on function public.complete_delivery_warehouse_transfer(uuid) from public,anon;
 grant execute on function public.complete_delivery_warehouse_transfer(uuid) to authenticated;
+drop policy if exists "delivery_warehouse_stock staff manage" on public.delivery_warehouse_stock;
+create policy delivery_warehouse_stock_read on public.delivery_warehouse_stock for select to authenticated using (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+create policy delivery_warehouse_stock_insert on public.delivery_warehouse_stock for insert to authenticated with check (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+revoke update, delete, truncate on public.delivery_warehouse_stock from authenticated;
+drop policy if exists "delivery_warehouse_transfers staff manage" on public.delivery_warehouse_transfers;
+create policy delivery_warehouse_transfers_read on public.delivery_warehouse_transfers for select to authenticated using (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+create policy delivery_warehouse_transfers_insert on public.delivery_warehouse_transfers for insert to authenticated with check (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+revoke update, delete, truncate on public.delivery_warehouse_transfers from authenticated;
+drop policy if exists "delivery_warehouse_transfer_items staff manage" on public.delivery_warehouse_transfer_items;
+create policy delivery_warehouse_transfer_items_read on public.delivery_warehouse_transfer_items for select to authenticated using (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+create policy delivery_warehouse_transfer_items_insert on public.delivery_warehouse_transfer_items for insert to authenticated with check (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+revoke update, delete, truncate on public.delivery_warehouse_transfer_items from authenticated;
 comment on table public.delivery_warehouse_stock is 'Warehouse-local stock ledger, separate from legacy product stock_in/sold_qty; no backfill.';
 comment on table public.delivery_warehouse_movements is 'Immutable warehouse stock movement audit log.';
 notify pgrst,'reload schema';
