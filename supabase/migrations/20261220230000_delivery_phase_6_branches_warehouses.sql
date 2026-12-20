@@ -101,7 +101,7 @@ revoke all on function public.complete_delivery_warehouse_transfer(uuid) from pu
 grant execute on function public.complete_delivery_warehouse_transfer(uuid) to authenticated;
 drop policy if exists "delivery_warehouse_stock staff manage" on public.delivery_warehouse_stock;
 create policy delivery_warehouse_stock_read on public.delivery_warehouse_stock for select to authenticated using (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
-create policy delivery_warehouse_stock_insert on public.delivery_warehouse_stock for insert to authenticated with check (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
+create policy delivery_warehouse_stock_insert on public.delivery_warehouse_stock for insert to authenticated with check ((private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role)) and quantity=0);
 revoke update, delete, truncate on public.delivery_warehouse_stock from authenticated;
 drop policy if exists "delivery_warehouse_transfers staff manage" on public.delivery_warehouse_transfers;
 create policy delivery_warehouse_transfers_read on public.delivery_warehouse_transfers for select to authenticated using (private.has_role((select auth.uid()),'admin'::app_role) or private.has_role((select auth.uid()),'staff'::app_role));
