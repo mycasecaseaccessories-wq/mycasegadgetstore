@@ -17,8 +17,7 @@ create table if not exists public.delivery_warehouse_stock (
  product_id uuid references public.products(id) on delete restrict, variant_id uuid references public.product_variants(id) on delete restrict,
  sku text, item_name text not null check (length(btrim(item_name)) > 0), quantity numeric(14,2) not null default 0 check (quantity >= 0),
  updated_at timestamptz not null default now(),
- check (product_id is not null or variant_id is not null or length(btrim(coalesce(sku,''))) > 0),
- unique nulls not distinct (warehouse_id, product_id, variant_id, sku)
+ unique nulls not distinct (warehouse_id, product_id, variant_id, sku, item_name)
 );
 create table if not exists public.delivery_warehouse_movements (
  id uuid primary key default gen_random_uuid(), warehouse_id uuid not null references public.delivery_warehouses(id) on delete restrict,
@@ -85,11 +84,11 @@ begin
  select * into v from public.delivery_warehouse_transfers where id=p_transfer_id for update;
  if not found or v.status <> 'in_transit' then raise exception 'Only in-transit transfers can be completed'; end if;
  for i in select * from public.delivery_warehouse_transfer_items where transfer_id=p_transfer_id loop
-  select * into s from public.delivery_warehouse_stock where warehouse_id=v.source_warehouse_id and product_id is not distinct from i.product_id and variant_id is not distinct from i.variant_id and sku is not distinct from i.sku for update;
+  select * into s from public.delivery_warehouse_stock where warehouse_id=v.source_warehouse_id and product_id is not distinct from i.product_id and variant_id is not distinct from i.variant_id and sku is not distinct from i.sku and item_name=i.item_name for update;
   if not found or s.quantity < i.quantity then raise exception 'Insufficient source stock for %',i.item_name; end if;
   update public.delivery_warehouse_stock set quantity=quantity-i.quantity,updated_at=now() where id=s.id;
   insert into public.delivery_warehouse_movements(warehouse_id,stock_id,movement_type,quantity,related_transfer_id,note) values(v.source_warehouse_id,s.id,'transfer_out',i.quantity,p_transfer_id,'Warehouse transfer');
-  select id into v_dest from public.delivery_warehouse_stock where warehouse_id=v.destination_warehouse_id and product_id is not distinct from i.product_id and variant_id is not distinct from i.variant_id and sku is not distinct from i.sku;
+  select id into v_dest from public.delivery_warehouse_stock where warehouse_id=v.destination_warehouse_id and product_id is not distinct from i.product_id and variant_id is not distinct from i.variant_id and sku is not distinct from i.sku and item_name=i.item_name;
   if v_dest is null then insert into public.delivery_warehouse_stock(warehouse_id,product_id,variant_id,sku,item_name,quantity) values(v.destination_warehouse_id,i.product_id,i.variant_id,i.sku,i.item_name,i.quantity) returning id into v_dest;
   else update public.delivery_warehouse_stock set quantity=quantity+i.quantity,updated_at=now() where id=v_dest; end if;
   insert into public.delivery_warehouse_movements(warehouse_id,stock_id,movement_type,quantity,related_transfer_id,note) values(v.destination_warehouse_id,v_dest,'transfer_in',i.quantity,p_transfer_id,'Warehouse transfer');
