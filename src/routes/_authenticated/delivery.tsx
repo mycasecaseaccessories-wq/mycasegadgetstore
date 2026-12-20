@@ -81,7 +81,7 @@ function DeliveryPage() {
     queryKey: ["delivery-orders-select"],
     enabled: allowed && !rolesLoading,
     queryFn: async () => {
-      const { data, error } = await supabase.from("orders").select("id,order_no,customer_name,customer_phone,address,city,region,total,payment_status,status").order("created_at", { ascending: false }).limit(300);
+      const { data, error } = await supabase.from("orders").select("id,order_no,customer_id,customer_name,customer_phone,total,balance_amount,payment_status,status,customer:customers(address,city,region)").order("created_at", { ascending: false }).limit(300);
       if (error) throw error;
       return data ?? [];
     },
@@ -115,10 +115,10 @@ function DeliveryPage() {
     setOrderId(order?.id ?? "");
     setRecipient(order?.customer_name ?? "");
     setPhone(order?.customer_phone ?? "");
-    setAddress(order?.address ?? "");
-    setCity(order?.city ?? "");
-    setRegion(order?.region ?? "");
-    setCourierId("none"); setTracking(""); setFee("0"); setCod(order?.payment_status === "paid" ? "0" : String(order?.total ?? 0));
+    setAddress(order?.customer?.address ?? "");
+    setCity(order?.customer?.city ?? "");
+    setRegion(order?.customer?.region ?? "");
+    setCourierId("none"); setTracking(""); setFee("0"); setCod(order?.payment_status === "paid" ? "0" : String(order?.balance_amount ?? order?.total ?? 0));
     setInstructions(""); setShipmentOpen(true);
   };
   const createShipment = async () => {
@@ -209,7 +209,7 @@ function DeliveryPage() {
       <TabsContent value="cod"><Card><CardContent className="overflow-x-auto p-0"><table className="w-full text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Order / Tracking</th><th>Amount</th><th>Status</th><th>Recorded</th></tr></thead><tbody>{codRows.map((c: Row) => <tr key={c.id} className="border-t"><td className="px-4 py-3">#{c.shipment?.order?.order_no ?? "—"}<p className="text-xs text-muted-foreground">{c.shipment?.tracking_number ?? "No tracking"}</p></td><td>{formatKS(c.amount)}</td><td><Badge variant="outline">{c.status}</Badge></td><td>{formatDateTime(c.created_at)}</td></tr>)}{!codRows.length && <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">No COD records</td></tr>}</tbody></table></CardContent></Card></TabsContent>
     </Tabs>
     <Dialog open={shipmentOpen} onOpenChange={setShipmentOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Create delivery shipment</DialogTitle></DialogHeader><div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1"><Label>Order</Label><Select value={orderId} onValueChange={v => { const o=orders.find((x:Row)=>x.id===v); setOrderId(v); setRecipient(o?.customer_name??""); setPhone(o?.customer_phone??""); setAddress(o?.address??""); setCity(o?.city??""); setRegion(o?.region??""); setCod(o?.payment_status==="paid"?"0":String(o?.total??0)); }}><SelectTrigger><SelectValue placeholder="Select order" /></SelectTrigger><SelectContent>{orders.map((o:Row)=><SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-1"><Label>Order</Label><Select value={orderId} onValueChange={v => { const o=orders.find((x:Row)=>x.id===v); setOrderId(v); setRecipient(o?.customer_name??""); setPhone(o?.customer_phone??""); setAddress(o?.customer?.address??""); setCity(o?.customer?.city??""); setRegion(o?.customer?.region??""); setCod(o?.payment_status==="paid"?"0":String(o?.balance_amount??o?.total??0)); }}><SelectTrigger><SelectValue placeholder="Select order" /></SelectTrigger><SelectContent>{orders.map((o:Row)=><SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Courier</Label><Select value={courierId} onValueChange={setCourierId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{couriers.filter((c:Row)=>c.is_active).map((c:Row)=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Recipient</Label><Input value={recipient} onChange={e=>setRecipient(e.target.value)} /></div><div className="space-y-1"><Label>Phone</Label><Input value={phone} onChange={e=>setPhone(e.target.value)} /></div>
       <div className="space-y-1 sm:col-span-2"><Label>Address</Label><Textarea value={address} onChange={e=>setAddress(e.target.value)} /></div>
