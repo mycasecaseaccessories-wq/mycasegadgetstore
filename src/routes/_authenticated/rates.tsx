@@ -44,7 +44,33 @@ function RatesPage() {
   const [note, setNote] = useState("");
   const [rateInitialized, setRateInitialized] = useState(false);
 
-  const { data: rates = [] } = useQuery({
+  const { data: currencies = [], isSuccess: currenciesLoaded } = useQuery({
+    queryKey: ["currencies"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("currencies")
+        .select("code,name,symbol,is_active")
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      return data as { code: string; name: string; symbol: string; is_active: boolean }[];
+    },
+  });
+
+  const { data: currencyPreference, isSuccess: preferenceLoaded } = useQuery({
+    queryKey: ["currency-preferences"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("currency_preferences")
+        .select("default_rate_source")
+        .eq("id", true)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: rates = [], isSuccess: ratesLoaded } = useQuery({
     queryKey: ["rates"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -62,15 +88,31 @@ function RatesPage() {
     rates.find((rate) => rate.source === nextSource);
 
   useEffect(() => {
-    if (latest && !rateInitialized) {
-      // Always initialize the Rates page with THB, using the latest saved THB rate.
-      const defaultRate = rates.find((rate) => rate.source === "THB");
+    if (!rateInitialized && currenciesLoaded && preferenceLoaded && ratesLoaded) {
+      const preferredCode = currencyPreference?.default_rate_source ?? "THB";
+      const defaultCurrency =
+        currencies.find((currency) => currency.code === preferredCode) ?? currencies[0];
+      const defaultCode = defaultCurrency?.code ?? "THB";
+      const defaultRate = rates.find((rate) => rate.source === defaultCode);
       setBuyRate(defaultRate ? Number(defaultRate.buy_rate) : 0);
       setSellGap(defaultRate ? Number(defaultRate.sell_gap) : 0);
-      setSource("THB");
+      setSource(defaultCode);
       setRateInitialized(true);
     }
-  }, [latest, rates, rateInitialized]);
+  }, [
+    currencies,
+    currenciesLoaded,
+    currencyPreference,
+    preferenceLoaded,
+    rates,
+    ratesLoaded,
+    rateInitialized,
+  ]);
+
+  const currencyByCode = useMemo(
+    () => new Map(currencies.map((currency) => [currency.code, currency])),
+    [currencies],
+  );
 
   const handleSourceChange = (nextSource: string) => {
     setSource(nextSource);
@@ -162,15 +204,16 @@ function RatesPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="THB">THB</SelectItem>
-                  <SelectItem value="USD">USD</SelectItem>
-                  <SelectItem value="CNY">CNY</SelectItem>
-                  <SelectItem value="SGD">SG$ (Singapore Dollar)</SelectItem>
+                  {currencies.map((currency) => (
+                    <SelectItem key={currency.code} value={currency.code}>
+                      {currency.symbol} ({currency.code}) — {currency.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Buy Rate (KS / 1 {source === "SGD" ? "SG$" : source})</Label>
+              <Label>Buy Rate (KS / 1 {source})</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -222,7 +265,9 @@ function RatesPage() {
                   <tr key={r.id} className="border-t">
                     <td className="px-3 py-2">{r.date}</td>
                     <td>
-                      <Badge variant="outline">{r.source === "SGD" ? "SG$" : r.source}</Badge>
+                      <Badge variant="outline">
+                        {currencyByCode.get(r.source)?.symbol ?? r.source} {r.source}
+                      </Badge>
                     </td>
                     <td className="font-medium">{Number(r.buy_rate).toFixed(2)}</td>
                     <td>{Number(r.sell_gap).toFixed(2)}</td>
@@ -246,7 +291,7 @@ function RatesPage() {
         <CardContent className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5 col-span-2">
-              <Label>{source === "SGD" ? "SG$ Price" : `${source} Price`}</Label>
+              <Label>{`${source} Price`}</Label>
               <Input
                 type="number"
                 value={thb || ""}
