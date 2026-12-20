@@ -152,6 +152,18 @@ function DeliveryFinancePage() {
     toast.success("Courier payout recorded as pending");
     setPayoutOpen(false); setPayoutCourier(""); setPayoutAmount(""); setPayoutReference(""); setPeriodStart(""); setPeriodEnd(""); setPayoutNote(""); await refresh();
   };
+  const markCodException = async (settlement: Row, status: "refunded" | "void") => {
+    const reason = window.prompt(status === "refunded" ? "Refund reason:" : "Void reason:");
+    if (!reason?.trim()) return;
+    const { error } = await (supabase.rpc as any)("transition_delivery_cod_settlement", {
+      p_settlement_id: settlement.id, p_new_status: status,
+      p_remitted_amount: null, p_courier_fee_deducted: Number(settlement.courier_fee_deducted ?? 0),
+      p_reconciled_amount: null, p_payment_reference: settlement.payment_reference ?? null,
+      p_note: reason.trim(),
+    });
+    if (error) return toast.error(error.message);
+    toast.success(status === "refunded" ? "COD marked refunded" : "COD settlement voided"); await refresh();
+  };
   const markPayout = async (payout: Row, status: "paid" | "void") => {
     const { error } = await (supabase.rpc as any)("transition_delivery_courier_payout", {
       p_payout_id: payout.id, p_new_status: status,
@@ -227,6 +239,7 @@ function DeliveryFinancePage() {
               <td className="py-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" onClick={()=>setHistorySettlement(s)}><History className="mr-1 h-3 w-3" />History</Button>
                 {s.status==="collected" && <Button size="sm" variant="outline" onClick={()=>openSettlement(s,"remitted")}>Record remittance</Button>}
                 {s.status==="remitted" && <Button size="sm" variant="outline" onClick={()=>openSettlement(s,"reconciled")}>Reconcile</Button>}
+                {["collected","remitted"].includes(s.status) && <><Button size="sm" variant="outline" onClick={()=>void markCodException(s,"refunded")}>Refund</Button><Button size="sm" variant="outline" onClick={()=>void markCodException(s,"void")}>Void</Button></>}
               </div></td>
             </tr>)}
           </tbody>
