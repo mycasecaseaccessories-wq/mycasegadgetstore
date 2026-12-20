@@ -18,11 +18,11 @@ type AutomationSetting = { automation_key: string; enabled: boolean; config: Rec
 
 const items = [
   { key: "auto_shipment", title: "Automatic shipment creation", description: "Create delivery shipments automatically from eligible orders. Requires an agreed default origin warehouse, courier and order eligibility rules.", ready: false, reason: "Not enabled: warehouse and courier defaults plus order eligibility rules have not been configured." },
-  { key: "auto_stock_deduction", title: "Warehouse stock deduction", description: "Deduct stock from the delivery warehouse when a shipment is dispatched.", ready: false, reason: "Not enabled: shipment-to-order-item allocation and safe warehouse movement mapping must be completed first. Legacy product stock is never changed." },
+  { key: "auto_stock_deduction", title: "Warehouse stock deduction", description: "Deduct mapped item quantity from the delivery warehouse when a shipment is picked up.", ready: true, reason: "Requires an order-item-linked shipment, origin warehouse and exactly one matching warehouse stock row. Insufficient or ambiguous stock is logged and not deducted. Legacy product stock is never changed." },
   { key: "auto_cod", title: "COD collection task", description: "When a shipment is marked Delivered, create a pending COD collection task for staff to verify.", ready: true, reason: "Creates a pending task only. It never records cash as collected automatically." },
   { key: "auto_settlement", title: "Courier settlement automation", description: "Reconcile courier remittance and settlement records.", ready: false, reason: "Not enabled: courier remittance evidence and reconciliation rules must be defined. No money movement is automated." },
   { key: "auto_return", title: "Automatic return request", description: "When a shipment is marked Returned, open a return request for staff inspection.", ready: true, reason: "Creates a return request only. Returned goods must be physically received and inspected; stock is not restored." },
-  { key: "auto_notification", title: "Automation notifications", description: "Send operational notifications for automation outcomes and exceptions.", ready: false, reason: "Not enabled: notification channels and recipient preferences have not been configured." },
+  { key: "auto_notification", title: "In-app automation notifications", description: "Show failed and completed automation actions in the staff notification bell.", ready: true, reason: "In-app alerts only. No SMS, email or third-party messaging is sent." },
 ] as const;
 
 function DeliveryAutomationPage() {
