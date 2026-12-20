@@ -157,6 +157,14 @@ function Storefront() {
       })),
     [categories, inStockProducts],
   );
+  const brandCards = useMemo(
+    () =>
+      brands.slice(0, 8).map((name) => ({
+        name,
+        productCount: inStockProducts.filter((product) => product.brand === name).length,
+      })),
+    [brands, inStockProducts],
+  );
   const newArrivals = useMemo(() => inStockProducts.slice(0, 8), [inStockProducts]);
   const bestSellers = useMemo(
     () =>
@@ -415,6 +423,35 @@ function Storefront() {
           )}
         </section>
 
+        {brandCards.length > 0 && (
+          <section className="motion-section mx-auto max-w-7xl px-4 pb-12 lg:px-8">
+            <SectionHeading eyebrow="Explore your favourites" title="Shop by brand" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {brandCards.map(({ name, productCount }) => (
+                <button
+                  key={name}
+                  onClick={() => {
+                    setActiveBrand(name);
+                    setActiveCategory("all");
+                    document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="group flex min-h-20 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-4 text-left transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold">{name}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {productCount} {productCount === 1 ? "product" : "products"}
+                    </span>
+                  </span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="motion-section border-y border-border bg-white/70 py-12 dark:bg-card/30">
           <div className="mx-auto max-w-7xl px-4 lg:px-8">
             <SectionHeading
@@ -435,6 +472,27 @@ function Storefront() {
             <ProductRail products={newArrivals} />
           </div>
         </section>
+
+        {bestSellers.length > 0 && (
+          <section className="motion-section mx-auto max-w-7xl px-4 py-12 lg:px-8">
+            <SectionHeading
+              eyebrow="Customer favourites"
+              title="Best sellers"
+              action={
+                <button
+                  onClick={() => {
+                    setSort("popular");
+                    document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="text-sm font-semibold text-primary"
+                >
+                  Shop best sellers <ArrowRight className="ml-1 inline h-4 w-4" />
+                </button>
+              }
+            />
+            <ProductRail products={bestSellers} />
+          </section>
+        )}
 
         <section
           id="collection"
