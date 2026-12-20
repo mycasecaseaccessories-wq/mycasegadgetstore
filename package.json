@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm run build"
+    "check": "npm run typecheck && npm run lint && npm run test:design && npm run build",
+    "test:design": "node scripts/check-design-tokens.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
