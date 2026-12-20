@@ -41,12 +41,14 @@ Implemented:
 - Resolution notes and status timestamps.
 - POD capture: receiver name, relationship, delivery note, optional GPS coordinates, photo/file upload or external photo URL, and optional signature URL.
 - POD evidence is stored in a private `delivery-proofs` bucket (JPEG/PNG/WEBP/PDF, max 10 MB). Admin/staff can read/upload; anonymous access is denied. Unlinked failed uploads may be cleaned up; saved POD evidence cannot be overwritten/deleted through the app.
-- POD capture runs through a SECURITY INVOKER RPC that only accepts out-for-delivery / failed-attempt shipments, inserts the immutable proof record, marks the shipment delivered and appends the delivery timeline event in one transaction.\n- Return/exchange transitions are also enforced by a SECURITY INVOKER RPC; invalid jumps and terminal-state rewrites are rejected.
+- POD capture runs through a SECURITY INVOKER RPC that only accepts out-for-delivery / failed-attempt shipments, inserts the immutable proof record, marks the shipment delivered and appends the delivery timeline event in one transaction.
+- Return/exchange transitions are also enforced by a SECURITY INVOKER RPC; invalid jumps and terminal-state rewrites are rejected.
 
 ### Phase 4 test results
 - Staff role successfully advanced a temporary exchange request through approval, pickup, receipt, inspection, exchange and completion. Invalid terminal-state rewrite was rejected.
 - POD RPC created a proof record from an out-for-delivery shipment, marked it delivered and appended the delivered timeline event. Direct POD capture from an ineligible status is rejected.
-- POD UPDATE was rejected (append-only).\n- Phase 5 COD collection, remittance and reconciliation are described separately in `docs/delivery/phase-5-finance-validation.md`.
+- POD UPDATE was rejected (append-only).
+- Phase 5 COD collection, remittance and reconciliation are described separately in `docs/delivery/phase-5-finance-validation.md`.
 - Non-staff and anonymous read/write checks were denied.
 - Invalid coordinates and duplicate POD are constrained by database checks/unique shipment reference.
 - All test fixtures were rolled back.
