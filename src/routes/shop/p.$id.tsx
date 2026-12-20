@@ -70,18 +70,21 @@ function ProductPage() {
     product.image_url,
     ...(Array.isArray(product.gallery_images) ? product.gallery_images : []),
   ].filter(Boolean))) as string[];
-  const availableVariants = variants.filter(
-    (variant: any) =>
+  const selectableVariants = variants.filter((variant: any) => {
+    const available =
       Number(variant.stock_in ?? 0) -
-        Number(variant.sold_qty ?? 0) -
-        Number(variant.reserved_qty ?? 0) >
-      0,
-  );
+      Number(variant.sold_qty ?? 0) -
+      Number(variant.reserved_qty ?? 0);
+    const canPreorder =
+      Boolean(variant.preorder_enabled) &&
+      (variant.selling_mode === "PREORDER" || variant.selling_mode === "BOTH");
+    return available > 0 || canPreorder;
+  });
   const colorGroups: Array<[string, any]> = Array.from(
-    new Map<string, any>(availableVariants.map((variant: any) => [variant.color || "Default", variant])).entries(),
+    new Map<string, any>(selectableVariants.map((variant: any) => [variant.color || "Default", variant])).entries(),
   );
   const activeColor = selectedColor ?? colorGroups[0]?.[0] ?? null;
-  const modelsForColor: any[] = availableVariants.filter((variant: any) => (variant.color || "Default") === activeColor);
+  const modelsForColor: any[] = selectableVariants.filter((variant: any) => (variant.color || "Default") === activeColor);
   const activeVariant: any = modelsForColor.find((variant: any) => variant.size === selectedModel) ?? modelsForColor[0] ?? null;
   const variantGalleryImages = Array.from(new Set([
     activeVariant?.image_url,
@@ -113,13 +116,24 @@ function ProductPage() {
     ? Boolean(activeVariant.preorder_enabled) && (activeVariant.selling_mode === "PREORDER" || activeVariant.selling_mode === "BOTH")
     : canPreorder;
   const activeFulfillmentType = activeStock <= 0 && activeCanPreorder ? "PREORDER" : "IN_STOCK";
+  const maxQuantity = activeFulfillmentType === "PREORDER" ? 99 : Math.max(1, activeStock);
+  const activePreorderDeposit = activeVariant
+    ? activeVariant.preorder_deposit_type === "PERCENTAGE"
+      ? Math.min(activePrice, (activePrice * Math.min(100, Math.max(0, Number(activeVariant.preorder_deposit ?? 0)))) / 100)
+      : Math.min(activePrice, Math.max(0, Number(activeVariant.preorder_deposit ?? 0)))
+    : preorderDeposit;
   const variantPrices = variants
     .map((variant: any) => Number(variant.final_sell_mmk ?? variant.price ?? 0))
     .filter((value: number) => Number.isFinite(value) && value >= 0);
   const variantMinPrice = variantPrices.length ? Math.min(...variantPrices) : price;
   const variantMaxPrice = variantPrices.length ? Math.max(...variantPrices) : price;
-  const hasSellableStock = variants.length > 0 ? availableVariants.length > 0 : stock > 0;
-  const hasPreorderProduct = false;
+  const hasSellableStock = variants.length > 0 ? selectableVariants.length > 0 : stock > 0 || canPreorder;
+  const hasPreorderProduct = variants.length > 0
+    ? variants.some((variant: any) =>
+        Boolean(variant.preorder_enabled) &&
+        (variant.selling_mode === "PREORDER" || variant.selling_mode === "BOTH"),
+      )
+    : canPreorder;
 
   if (!hasSellableStock) {
     return (
@@ -145,7 +159,13 @@ function ProductPage() {
     const variantStock = variant
       ? Number(variant.stock_in ?? 0) - Number(variant.sold_qty ?? 0) - Number(variant.reserved_qty ?? 0)
       : stock;
-    if (variantStock < qty) {
+    const selectedCanPreorder = variant
+      ? Boolean(variant.preorder_enabled) &&
+        (variant.selling_mode === "PREORDER" || variant.selling_mode === "BOTH")
+      : canPreorder;
+    const selectedFulfillment =
+      variantStock <= 0 && selectedCanPreorder ? "PREORDER" : "IN_STOCK";
+    if (variantStock < qty && selectedFulfillment !== "PREORDER") {
       toast.error("လက်ကျန် stock မလုံလောက်တော့ပါ");
       return;
     }
@@ -155,7 +175,6 @@ function ProductPage() {
         ? Math.min(selectedPrice, (selectedPrice * Math.min(100, Math.max(0, Number(variant.preorder_deposit ?? 0)))) / 100)
         : Math.min(selectedPrice, Math.max(0, Number(variant.preorder_deposit ?? 0)))
       : preorderDeposit;
-    const selectedFulfillment = "IN_STOCK";
     addToCart({
       id: variantId ?? product.id,
       product_id: product.id,
@@ -166,9 +185,13 @@ function ProductPage() {
       image_url: variant?.image_url ?? product.image_url ?? null,
       fulfillment_type: selectedFulfillment,
       estimated_arrival: variant?.waiting_time ?? product.waiting_time,
-      deposit_required: 0,
+      deposit_required: selectedFulfillment === "PREORDER" ? variantDeposit : 0,
     });
-    toast.success(`${qty} item${qty === 1 ? "" : "s"} added to cart`);
+    toast.success(
+      selectedFulfillment === "PREORDER"
+        ? "Pre-order added to cart"
+        : `${qty} item${qty === 1 ? "" : "s"} added to cart`,
+    );
   };
 
   return (
@@ -264,9 +287,9 @@ function ProductPage() {
                   ⏱ {product.waiting_time}
                 </Badge>
               )}
-              {canPreorder && preorderDeposit > 0 && (
+              {activeCanPreorder && activePreorderDeposit > 0 && (
                 <Badge variant="outline" className="bg-muted">
-                  Deposit {formatKS(preorderDeposit)}
+                  Deposit {formatKS(activePreorderDeposit)}
                 </Badge>
               )}
             </div>
@@ -295,8 +318,8 @@ function ProductPage() {
                     variant="ghost"
                     size="icon"
                     aria-label="Increase quantity"
-                    onClick={() => setQuantity((value) => Math.min(Math.max(1, stock), value + 1))}
-                    disabled={quantity >= stock}
+                    onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
+                    disabled={quantity >= maxQuantity}
                   >
                     <Plus className="h-4 w-4" />
                   </Button>
@@ -350,7 +373,7 @@ function ProductPage() {
                 <div>
                   <div className="mb-2 flex items-center gap-2">
                     <p className="text-base font-semibold">Compatibility by model</p>
-                    <span className="text-xs text-muted-foreground">{modelsForColor.length} available</span>
+                    <span className="text-xs text-muted-foreground">{modelsForColor.length} options</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {modelsForColor.map((variant: any) => (
@@ -375,6 +398,7 @@ function ProductPage() {
                   const vStock = Number(activeVariant.stock_in ?? 0) - Number(activeVariant.sold_qty ?? 0) - Number(activeVariant.reserved_qty ?? 0);
                   const vCanPreorder = Boolean(activeVariant.preorder_enabled) && (activeVariant.selling_mode === "PREORDER" || activeVariant.selling_mode === "BOTH");
                   const vFulfillment = vStock <= 0 && vCanPreorder ? "PREORDER" : "IN_STOCK";
+                  const maxVariantQuantity = vFulfillment === "PREORDER" ? 99 : Math.max(1, vStock);
                   return (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/[0.04] p-4 shadow-sm">
                       <div>
@@ -388,7 +412,7 @@ function ProductPage() {
                         <div className="flex h-10 items-center rounded-lg border bg-background">
                           <Button variant="ghost" size="icon" aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))}><Minus className="h-4 w-4" /></Button>
                           <span className="w-8 text-center text-sm font-semibold" aria-live="polite">{quantity}</span>
-                          <Button variant="ghost" size="icon" aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(Math.max(1, vStock), value + 1))} disabled={quantity >= vStock}><Plus className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(maxVariantQuantity, value + 1))} disabled={quantity >= maxVariantQuantity}><Plus className="h-4 w-4" /></Button>
                         </div>
                         <Button size="lg" disabled={vStock <= 0 && !vCanPreorder} onClick={() => buy(activeVariant)}>
                           <ShoppingBag className="mr-2 h-4 w-4" />{vFulfillment === "PREORDER" ? "Pre-order" : "Add to cart"}
