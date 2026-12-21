@@ -1,9 +1,3 @@
-ALTER TABLE public.courier_bank_receipt_allocations
- ADD COLUMN IF NOT EXISTS remittance_allocation_id uuid
- REFERENCES public.courier_remittance_allocations(id) ON DELETE RESTRICT;
-CREATE INDEX IF NOT EXISTS courier_bank_receipt_allocations_remit_alloc_idx
- ON public.courier_bank_receipt_allocations(remittance_allocation_id,created_at DESC);
-
 CREATE OR REPLACE FUNCTION public.allocate_courier_bank_receipt_to_shipment(
  p_bank_receipt_id uuid,p_remittance_allocation_id uuid,p_amount numeric,p_note text DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp AS $$
