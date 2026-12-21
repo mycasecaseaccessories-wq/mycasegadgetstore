@@ -12,7 +12,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_authenticated/delivery-remittances")({ component: RoyalExpressFinancePage });
 type Row = any;
@@ -54,7 +53,7 @@ function RoyalExpressFinancePage() {
     queryKey: ["royal-remittances"], enabled: allowed && !loading,
     queryFn: async () => {
       const { data, error } = await (supabase.from("courier_remittance_reconciliation" as any) as any)
-        .select("*,courier:courier_id(name)").order("transfer_date", { ascending: false });
+        .select("*").order("transfer_date", { ascending: false });
       if (error) throw error; return data ?? [];
     },
   });
@@ -162,9 +161,9 @@ function RoyalExpressFinancePage() {
   if (loading) return <div className="p-8 text-center text-muted-foreground">Checking access…</div>;
   if (!allowed) return <div className="p-8 text-center text-destructive">Admin or staff permission required.</div>;
 
-  const allocatedShipments = new Set(allocations.map((a: Row) => a.shipment_id));
+  const selectedCourierId = remittances.find((r: Row) => r.remittance_id === selectedRemittance)?.courier_id;
   const eligibleShipments = shipmentBalances.filter((s: Row) =>
-    s.courier_id && s.cod_settlement_id && s.financial_status !== "fully_reconciled"
+    s.courier_id === selectedCourierId && s.cod_settlement_id && s.financial_status !== "fully_reconciled"
   );
 
   return <div className="space-y-6">
