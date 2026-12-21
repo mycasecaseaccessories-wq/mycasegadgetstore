@@ -25,6 +25,8 @@ type Shipment = {
   branch: { name: string } | null;
 };
 
+type Row = any;
+
 type Settlement = {
   shipment_id: string;
   amount: number | string;
