@@ -1,0 +1,2 @@
+REVOKE ALL ON public.courier_remittance_reconciliation,public.courier_shipment_reconciliation,public.courier_bank_receipt_reconciliation FROM PUBLIC,anon;
+GRANT SELECT ON public.courier_remittance_reconciliation,public.courier_shipment_reconciliation,public.courier_bank_receipt_reconciliation TO authenticated;
