@@ -119,6 +119,7 @@ export function AppSidebar() {
         { title: "Returns & POD", url: "/delivery-returns", icon: PackageCheck, admin: true, staff: true },
         { title: "Delivery Finance & COD", url: "/delivery-finance", icon: Wallet, admin: true, staff: true },
         { title: "Royal Express Reconciliation", url: "/delivery-remittances", icon: Wallet, admin: true, staff: true },
+        { title: "Courier Statement Import", url: "/delivery-statement-import", icon: FileUp, admin: true, staff: true },
         { title: "Branches & Warehouses", url: "/delivery-branches", icon: Warehouse, admin: true, staff: true },
         { title: "Delivery Reports", url: "/delivery-reports", icon: BarChart3, admin: true, staff: true },
         { title: "Automation Settings", url: "/delivery-automation", icon: Activity, admin: true },
