@@ -33,6 +33,8 @@ function RoyalExpressFinancePage() {
   const [bankDate, setBankDate] = useState(new Date().toISOString().slice(0, 10));
   const [bankAmount, setBankAmount] = useState("");
   const [bankNote, setBankNote] = useState("");
+  const [remittanceEvidence, setRemittanceEvidence] = useState<File | null>(null);
+  const [bankEvidence, setBankEvidence] = useState<File | null>(null);
   const [selectedRemittance, setSelectedRemittance] = useState("");
   const [selectedShipment, setSelectedShipment] = useState("");
   const [shipmentAllocationAmount, setShipmentAllocationAmount] = useState("");
@@ -89,33 +91,51 @@ function RoyalExpressFinancePage() {
     ].map(key => qc.invalidateQueries({ queryKey: [key] })));
   };
 
+  const uploadEvidence = async (file: File | null) => {
+    if (!file) return null;
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${Date.now()}-${crypto.randomUUID()}-${safeName}`;
+    const { error } = await supabase.storage.from("courier-financial-evidence").upload(path, file, { upsert: false });
+    if (error) throw error;
+    return path;
+  };
+  const openEvidence = async (path: string | null) => {
+    if (!path) return;
+    const { data, error } = await supabase.storage.from("courier-financial-evidence").createSignedUrl(path, 300);
+    if (error) return toast.error(error.message);
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
   const saveRemittance = async () => {
     const amount = Number(remittanceAmount);
     if (!courierId || !Number.isFinite(amount) || amount <= 0) return toast.error("Courier and a positive transfer amount are required");
     setBusy(true);
+    let evidencePath: string | null = null;
+    try { evidencePath = await uploadEvidence(remittanceEvidence); } catch (error) { setBusy(false); return toast.error(error instanceof Error ? error.message : "Evidence upload failed"); }
     const { error } = await (supabase.from("courier_remittances" as any) as any).insert({
       courier_id: courierId, remittance_reference: remittanceRef.trim() || null,
       transfer_reference: transferRef.trim() || null, transfer_date: transferDate,
-      amount, currency_code: "MMK", status: "recorded", notes: remittanceNote.trim() || null,
+      amount, currency_code: "MMK", status: "recorded", notes: remittanceNote.trim() || null, evidence_path: evidencePath,
     });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Royal Express remittance recorded");
-    setRemittanceRef(""); setTransferRef(""); setRemittanceAmount(""); setRemittanceNote(""); await refresh();
+    setRemittanceRef(""); setTransferRef(""); setRemittanceAmount(""); setRemittanceNote(""); setRemittanceEvidence(null); await refresh();
   };
   const saveReceipt = async () => {
     const amount = Number(bankAmount);
     if (!Number.isFinite(amount) || amount <= 0) return toast.error("Enter a valid bank received amount");
     setBusy(true);
+    let evidencePath: string | null = null;
+    try { evidencePath = await uploadEvidence(bankEvidence); } catch (error) { setBusy(false); return toast.error(error instanceof Error ? error.message : "Evidence upload failed"); }
     const { error } = await (supabase.from("courier_bank_receipts" as any) as any).insert({
       bank_account_name: bankAccount.trim() || null, transaction_reference: bankRef.trim() || null,
       received_at: new Date(bankDate + "T12:00:00").toISOString(), amount, currency_code: "MMK",
-      status: "unverified", notes: bankNote.trim() || null,
+      status: "unverified", notes: bankNote.trim() || null, evidence_path: evidencePath,
     });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Bank receipt saved as unverified");
-    setBankAccount(""); setBankRef(""); setBankAmount(""); setBankNote(""); await refresh();
+    setBankAccount(""); setBankRef(""); setBankAmount(""); setBankNote(""); setBankEvidence(null); await refresh();
   };
   const allocateRemittance = async () => {
     const amount = Number(shipmentAllocationAmount);
@@ -188,6 +208,7 @@ function RoyalExpressFinancePage() {
           <div><Label>Transfer Date</Label><Input type="date" value={transferDate} onChange={e=>setTransferDate(e.target.value)} /></div>
           <div><Label>Amount (MMK)</Label><Input type="number" min="0" step="0.01" value={remittanceAmount} onChange={e=>setRemittanceAmount(e.target.value)} /></div>
           <div><Label>Notes</Label><Input value={remittanceNote} onChange={e=>setRemittanceNote(e.target.value)} /></div>
+          <div><Label>Transfer Evidence (optional)</Label><Input type="file" accept="image/*,.pdf" onChange={e=>setRemittanceEvidence(e.target.files?.[0] ?? null)} /></div>
           <div className="md:col-span-3"><Button onClick={()=>void saveRemittance()} disabled={busy}><Plus className="mr-2 h-4 w-4" />Save Transfer</Button></div>
         </CardContent></Card>
         <Card><CardHeader><CardTitle>Allocate Royal Transfers to Shipments</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-4">
@@ -204,10 +225,11 @@ function RoyalExpressFinancePage() {
           <div><Label>Bank Transaction Reference</Label><Input value={bankRef} onChange={e=>setBankRef(e.target.value)} placeholder="Unique bank reference" /></div>
           <div><Label>Received Date</Label><Input type="date" value={bankDate} onChange={e=>setBankDate(e.target.value)} /></div>
           <div><Label>Actual Amount Received (MMK)</Label><Input type="number" min="0" step="0.01" value={bankAmount} onChange={e=>setBankAmount(e.target.value)} /></div>
-          <div className="md:col-span-2"><Label>Notes</Label><Input value={bankNote} onChange={e=>setBankNote(e.target.value)} /></div>
+          <div><Label>Notes</Label><Input value={bankNote} onChange={e=>setBankNote(e.target.value)} /></div>
+          <div><Label>Bank Evidence (optional)</Label><Input type="file" accept="image/*,.pdf" onChange={e=>setBankEvidence(e.target.files?.[0] ?? null)} /></div>
           <div className="md:col-span-3"><Button onClick={()=>void saveReceipt()} disabled={busy}><Plus className="mr-2 h-4 w-4" />Save as Unverified</Button></div>
         </CardContent></Card>
-        <Card><CardHeader><CardTitle>Bank Receipts</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead><tr className="border-b text-left"><th className="p-2">Received</th><th className="p-2">Bank / Account</th><th className="p-2">Transaction Ref</th><th className="p-2 text-right">Amount</th><th className="p-2">Status</th><th className="p-2">Action</th></tr></thead><tbody>{receipts.map((r: Row)=><tr key={r.id} className="border-b"><td className="p-2">{dateLabel(r.received_at)}</td><td className="p-2">{r.bank_account_name || "—"}</td><td className="p-2">{r.transaction_reference || "—"}</td><td className="p-2 text-right">{money(r.amount)} Ks</td><td className="p-2"><Badge variant="outline">{r.status}</Badge></td><td className="p-2">{r.status==="unverified" ? <Button size="sm" variant="outline" disabled={busy} onClick={()=>void verifyReceipt(r.id)}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button> : "—"}</td></tr>)}</tbody></table></CardContent></Card>
+        <Card><CardHeader><CardTitle>Bank Receipts</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead><tr className="border-b text-left"><th className="p-2">Received</th><th className="p-2">Bank / Account</th><th className="p-2">Transaction Ref</th><th className="p-2 text-right">Amount</th><th className="p-2">Status</th><th className="p-2">Action</th></tr></thead><tbody>{receipts.map((r: Row)=><tr key={r.id} className="border-b"><td className="p-2">{dateLabel(r.received_at)}</td><td className="p-2">{r.bank_account_name || "—"}</td><td className="p-2">{r.transaction_reference || "—"}</td><td className="p-2 text-right">{money(r.amount)} Ks</td><td className="p-2"><Badge variant="outline">{r.status}</Badge></td><td className="p-2 flex gap-2">{r.evidence_path ? <Button size="sm" variant="ghost" onClick={()=>void openEvidence(r.evidence_path)}>Evidence</Button> : null}{r.status==="unverified" ? <Button size="sm" variant="outline" disabled={busy} onClick={()=>void verifyReceipt(r.id)}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button> : "—"}</td></tr>)}</tbody></table></CardContent></Card>
         <Card><CardHeader><CardTitle>Allocate Verified Bank Receipt to Shipment</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-4">
           <div><Label>Verified Receipt</Label><Select value={selectedReceipt} onValueChange={setSelectedReceipt}><SelectTrigger><SelectValue placeholder="Select receipt" /></SelectTrigger><SelectContent>{receipts.filter((r: Row)=>r.status==="verified").map((r: Row)=><SelectItem key={r.id} value={r.id}>{r.transaction_reference || r.id.slice(0,8)} · {money(r.amount)} Ks</SelectItem>)}</SelectContent></Select></div>
           <div><Label>Shipment Remittance Allocation</Label><Select value={selectedRemittanceAllocation} onValueChange={setSelectedRemittanceAllocation}><SelectTrigger><SelectValue placeholder="Select shipment allocation" /></SelectTrigger><SelectContent>{allocations.map((a: Row)=><SelectItem key={a.id} value={a.id}>{a.shipment?.tracking_number || a.id.slice(0,8)} · {money(a.amount)} Ks</SelectItem>)}</SelectContent></Select></div>
