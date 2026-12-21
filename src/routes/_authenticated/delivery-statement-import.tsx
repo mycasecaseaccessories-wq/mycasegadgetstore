@@ -50,7 +50,7 @@ function DeliveryStatementImportPage() {
     const ix={tracking:find("tracking_number","tracking","waybill","waybill_number"),collected:find("collected_amount","cod_collected","cod_amount"),fee:find("delivery_fee","actual_delivery_fee","courier_fee"),other:find("other_deductions","other_fee"),net:find("net_amount","net_remittance","remittance_amount")};
     if(ix.tracking<0||ix.net<0)return toast.error("Required columns: tracking_number and net_amount");
     const candidates=shipments.filter((s:Row)=>s.courier_id===courier);
-    const byTracking=new Map(candidates.map((s:Row)=>[String(s.tracking_number??"").trim(),s]));
+    const byTracking=new Map<string, Row>(candidates.map((s:Row)=>[String(s.tracking_number??"").trim(),s] as const));
     const seen=new Set<string>();
     const next=data.slice(1).map((cells,i)=>{
       const tracking=cells[ix.tracking]?.trim()??"";const net=Number(cells[ix.net]);
