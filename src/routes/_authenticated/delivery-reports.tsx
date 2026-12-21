@@ -25,12 +25,16 @@ type Shipment = {
   branch: { name: string } | null;
 };
 
+type Row = any;
+
 type Settlement = {
   shipment_id: string;
   amount: number | string;
   status: string;
   remitted_amount: number | string | null;
   variance_amount: number | string | null;
+  courier_fee_deducted?: number | string;
+  other_approved_deductions?: number | string;
   created_at: string;
   collected_at: string | null;
 };
@@ -63,11 +67,30 @@ function DeliveryReportsPage() {
     enabled: allowed && !loading && Boolean(from && to && from <= to),
     queryFn: async () => {
       const { data, error } = await (supabase.from("delivery_cod_settlements" as any) as any)
-        .select("shipment_id,amount,status,remitted_amount,variance_amount,created_at,collected_at")
+        .select("shipment_id,amount,status,remitted_amount,variance_amount,courier_fee_deducted,other_approved_deductions,created_at,collected_at")
         .gte("collected_at", `${from}T00:00:00`)
         .lte("collected_at", `${to}T23:59:59.999`);
       if (error) throw error;
       return (data ?? []) as Settlement[];
+    },
+  });
+
+  const { data: royalTransfers = [] } = useQuery<Row[]>({
+    queryKey: ["delivery-reports-royal-transfers", from, to],
+    enabled: allowed && !loading && Boolean(from && to && from <= to),
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("courier_remittance_reconciliation" as any) as any)
+        .select("*").gte("transfer_date", from).lte("transfer_date", to);
+      if (error) throw error; return data ?? [];
+    },
+  });
+  const { data: bankReceipts = [] } = useQuery<Row[]>({
+    queryKey: ["delivery-reports-bank-receipts", from, to],
+    enabled: allowed && !loading && Boolean(from && to && from <= to),
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("courier_bank_receipts" as any) as any)
+        .select("amount,status,received_at").gte("received_at", `${from}T00:00:00`).lte("received_at", `${to}T23:59:59.999`);
+      if (error) throw error; return data ?? [];
     },
   });
 
@@ -86,11 +109,16 @@ function DeliveryReportsPage() {
       total: shipments.length, delivered: delivered.length, failed: failed.length, returned: returned.length,
       avgHours: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
       codCollected, codVariance,
+      deliveryFees: settlements.reduce((sum,s)=>sum+Number(s.courier_fee_deducted||0),0),
+      otherDeductions: settlements.reduce((sum,s)=>sum+Number(s.other_approved_deductions||0),0),
       shippingFees: shipments.reduce((sum, s) => sum + Number(s.shipping_fee || 0), 0),
+      royalReported: royalTransfers.filter((r: Row)=>r.status==="recorded").reduce((sum: number,r: Row)=>sum+Number(r.amount||0),0),
+      bankReceived: bankReceipts.filter((r: Row)=>r.status==="verified").reduce((sum: number,r: Row)=>sum+Number(r.amount||0),0),
+      bankOutstanding: royalTransfers.filter((r: Row)=>r.status==="recorded").reduce((sum: number,r: Row)=>sum+Number(r.bank_outstanding||0),0),
       deliveryRate: shipments.length ? delivered.length / shipments.length * 100 : 0,
       returnRate: shipments.length ? returned.length / shipments.length * 100 : 0,
     };
-  }, [shipments, settlements]);
+  }, [shipments, settlements, royalTransfers, bankReceipts]);
 
   const courierRows = useMemo(() => {
     const map = new Map<string, { name: string; total: number; delivered: number; failed: number; returned: number }>();
@@ -137,7 +165,7 @@ function DeliveryReportsPage() {
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Delivery Management</p><h2 className="mt-1 text-2xl font-bold">Delivery Reports</h2><p className="text-sm text-muted-foreground">Delivery performance, courier comparison, branch results and COD overview.</p></div>
+      <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Delivery Management</p><h2 className="mt-1 text-2xl font-bold">Delivery Reports</h2><p className="text-sm text-muted-foreground">Delivery performance and COD collection use their own dates; Royal transfer and bank receipt totals use their respective transfer and received dates.</p></div>
       <div className="flex gap-2"><Button variant="outline" onClick={() => void refetch()}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button><Button onClick={exportCsv} disabled={!shipments.length}><Download className="mr-2 h-4 w-4"/>Export CSV</Button></div>
     </div>
     <Card><CardContent className="flex flex-wrap items-end gap-3 p-4">
@@ -157,6 +185,11 @@ function DeliveryReportsPage() {
       <Metric icon={CheckCircle2} label="Delivery success rate" value={`${metrics.deliveryRate.toFixed(1)}%`} />
       <Metric icon={RotateCcw} label="Return rate" value={`${metrics.returnRate.toFixed(1)}%`} />
       <Metric icon={Wallet} label="COD collected" value={formatKS(metrics.codCollected)} />
+      <Metric icon={Wallet} label="Delivery fees deducted" value={formatKS(metrics.deliveryFees)} />
+      <Metric icon={Wallet} label="Other approved deductions" value={formatKS(metrics.otherDeductions)} />
+      <Metric icon={Wallet} label="Royal transfers reported" value={formatKS(metrics.royalReported)} />
+      <Metric icon={Wallet} label="Verified bank received" value={formatKS(metrics.bankReceived)} />
+      <Metric icon={AlertTriangle} label="Royal bank outstanding" value={formatKS(metrics.bankOutstanding)} />
       <Metric icon={Wallet} label="Shipping fees" value={formatKS(metrics.shippingFees)} />
     </div>
     <div className="grid gap-4 lg:grid-cols-2">
