@@ -151,7 +151,7 @@ CREATE OR REPLACE FUNCTION public.reverse_courier_bank_receipt_allocation(
   p_reason text
 ) RETURNS boolean
 LANGUAGE plpgsql
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path TO public, private, pg_temp
 AS $function$
 DECLARE
