@@ -173,7 +173,7 @@ function RoyalExpressFinancePage() {
       ["Tracking","Delivery Status","COD Collected","Delivery Fee","Other Deductions","Expected Net","Royal Remitted","Bank Received","Remittance Outstanding","Bank Outstanding","Financial Status"],
       ...shipmentBalances.map((s: Row) => [s.tracking_number,s.delivery_status,s.cod_collected,s.delivery_fee_deducted,s.other_approved_deductions,s.expected_net_remittance,s.royal_reported_remittance,s.verified_bank_received,s.remittance_outstanding,s.bank_outstanding,s.financial_status]),
     ];
-    const csv = "\uFEFF" + rows.map(row => row.map(v => '"' + String(v ?? "").replaceAll('"','""') + '"').join(",")).join("\r\n");
+    const csv = "\uFEFF" + rows.map(row => row.map((v: unknown) => '"' + String(v ?? "").replaceAll('"','""') + '"').join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a"); a.href = url; a.download = "mycase-royal-express-reconciliation.csv"; a.click(); URL.revokeObjectURL(url);
   };

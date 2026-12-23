@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus, RefreshCw, Wallet, Banknote, CircleDollarSign, BadgeCheck } from "lucide-react";
+import { Download, Plus, RefreshCw, Wallet, Banknote, CircleDollarSign, BadgeCheck, History as HistoryIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRoles } from "@/lib/roles";
 import { formatKS, formatDateTime } from "@/lib/format";
@@ -236,7 +236,7 @@ function DeliveryFinancePage() {
               <td className="py-3">{s.reconciled_amount == null ? "—" : formatKS(s.reconciled_amount)}</td>
               <td className="py-3">{s.variance_amount == null ? "—" : formatKS(s.variance_amount)}</td>
               <td className="py-3"><Badge variant="outline">{label(s.status)}</Badge></td>
-              <td className="py-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" onClick={()=>setHistorySettlement(s)}><History className="mr-1 h-3 w-3" />History</Button>
+              <td className="py-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" onClick={()=>setHistorySettlement(s)}><HistoryIcon className="mr-1 h-3 w-3" />History</Button>
                 {s.status==="collected" && <Button size="sm" variant="outline" onClick={()=>openSettlement(s,"remitted")}>Record remittance</Button>}
                 {s.status==="remitted" && <Button size="sm" variant="outline" onClick={()=>openSettlement(s,"reconciled")}>Reconcile</Button>}
                 {["collected","remitted"].includes(s.status) && <><Button size="sm" variant="outline" onClick={()=>void markCodException(s,"refunded")}>Refund</Button><Button size="sm" variant="outline" onClick={()=>void markCodException(s,"void")}>Void</Button></>}
