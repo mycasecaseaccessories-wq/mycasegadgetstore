@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Truck, PackageCheck, Wallet, RefreshCw, Users, ScanLine } from "lucide-react";
+import { Plus, Search, Truck, PackageCheck, Wallet, RefreshCw, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRoles } from "@/lib/roles";
 import { formatKS, formatDateTime } from "@/lib/format";
@@ -15,7 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BarcodeScanner } from "@/components/BarcodeScanner";
 
 export const Route = createFileRoute("/_authenticated/delivery")({ component: DeliveryPage });
 
@@ -44,7 +43,6 @@ function DeliveryPage() {
   const allowed = isAdmin || isStaff;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [scannerOpen, setScannerOpen] = useState(false);
   const [shipmentOpen, setShipmentOpen] = useState(false);
   const [courierOpen, setCourierOpen] = useState(false);
   const [selected, setSelected] = useState<Row | null>(null);
@@ -128,39 +126,13 @@ function DeliveryPage() {
     const text = [s.tracking_number, s.order?.order_no, s.recipient_name, s.recipient_phone, s.address_line, s.city].filter(Boolean).join(" ").toLowerCase();
     return (!search || text.includes(search.toLowerCase())) && (statusFilter === "all" || s.status === statusFilter);
   }), [shipments, search, statusFilter]);
-  const handleWaybillScan = useCallback((rawCode: string) => {
-    const value = rawCode.trim();
-    let trackingCode = value;
-    try {
-      const parsed = new URL(value);
-      trackingCode =
-        parsed.searchParams.get("tracking") ||
-        parsed.searchParams.get("tracking_number") ||
-        parsed.searchParams.get("waybill") ||
-        decodeURIComponent(parsed.pathname.split("/").filter(Boolean).pop() || value);
-    } catch {
-      // A plain QR/barcode value is treated as the tracking number.
-    }
-    const normalized = trackingCode.trim();
-    setSearch(normalized);
-    setStatusFilter("all");
-    const match = shipments.find((shipment: Row) =>
-      String(shipment.tracking_number ?? "").trim().toLowerCase() === normalized.toLowerCase()
-    );
-    if (match) {
-      setSelected(match);
-      setEventNote("");
-      toast.success("Waybill found");
-    } else {
-      toast.info("No matching waybill. Check the scanned code or enter the tracking number manually.");
-    }
-  }, [shipments]);
+
 
   const refresh = async () => {
     await Promise.all(["delivery-shipments", "delivery-couriers", "delivery-cod", "delivery-events", "orders"].map(queryKey => qc.invalidateQueries({ queryKey: [queryKey] })));
   };
   const openShipment = (order?: Row) => {
-    setOrderId(order?.id ?? "");
+    setOrderId(order?.id ?? "none");
     setRecipient(order?.customer_name ?? "");
     setPhone(order?.customer_phone ?? "");
     setAddress(order?.customer?.address ?? "");
@@ -171,13 +143,13 @@ function DeliveryPage() {
   };
   const createShipment = async () => {
     const order = orders.find((o: Row) => o.id === orderId);
-    if (!orderId || !recipient.trim() || !phone.trim() || !address.trim()) return toast.error("Order, recipient, phone and address are required");
+    if (!recipient.trim() || !phone.trim() || !address.trim()) return toast.error("Recipient, phone and address are required");
     const shippingFee = Number(fee), codAmount = Number(cod);
     if (![shippingFee, codAmount].every(n => Number.isFinite(n) && n >= 0)) return toast.error("Enter valid fee and COD amounts");
     setSaving(true);
     try {
       const { data, error } = await (supabase.from("delivery_shipments" as any) as any).insert({
-        order_id: orderId, courier_id: courierId === "none" ? null : courierId,
+        order_id: orderId && orderId !== "none" ? orderId : null, courier_id: courierId === "none" ? null : courierId,
         origin_warehouse_id: originWarehouseId === "none" ? null : originWarehouseId,
         destination_warehouse_id: destinationWarehouseId === "none" ? null : destinationWarehouseId,
         destination_branch_id: destinationWarehouseId === "none" ? null : (warehouses.find((w: Row) => w.id === destinationWarehouseId)?.branch_id ?? null),
@@ -188,7 +160,7 @@ function DeliveryPage() {
       }).select("id").single();
       if (error) throw error;
       await (supabase.from("delivery_status_events" as any) as any).insert({ shipment_id: data.id, new_status: "pending", note: "Shipment created" });
-      toast.success(`Shipment created for order #${order?.order_no ?? ""}`);
+      toast.success(order ? `Shipment created for order #${order.order_no}` : "Manual shipment created");
       setShipmentOpen(false); await refresh();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not create shipment"); }
     finally { setSaving(false); }
@@ -242,7 +214,7 @@ function DeliveryPage() {
     <Tabs defaultValue="shipments" className="space-y-4">
       <TabsList className="flex h-auto flex-wrap"><TabsTrigger value="shipments"><PackageCheck className="mr-2 h-4 w-4" />Shipments</TabsTrigger><TabsTrigger value="couriers"><Truck className="mr-2 h-4 w-4" />Couriers</TabsTrigger><TabsTrigger value="cod"><Wallet className="mr-2 h-4 w-4" />COD ledger</TabsTrigger></TabsList>
       <TabsContent value="shipments" className="space-y-3">
-        <div className="flex flex-wrap gap-2"><div className="relative min-w-52 flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search order, tracking, recipient…" value={search} onChange={e => setSearch(e.target.value)} /></div><Button type="button" variant="outline" onClick={() => setScannerOpen(true)}><ScanLine className="mr-2 h-4 w-4" />Scan Waybill</Button><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{statuses.map(s => <SelectItem key={s} value={s}>{statusLabel[s]}</SelectItem>)}</SelectContent></Select><Button variant="outline" size="icon" onClick={() => void refresh()}><RefreshCw className="h-4 w-4" /></Button></div>
+        <div className="flex flex-wrap gap-2"><div className="relative min-w-52 flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search order, tracking, recipient…" value={search} onChange={e => setSearch(e.target.value)} /></div><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{statuses.map(s => <SelectItem key={s} value={s}>{statusLabel[s]}</SelectItem>)}</SelectContent></Select><Button variant="outline" size="icon" onClick={() => void refresh()}><RefreshCw className="h-4 w-4" /></Button></div>
         <Card><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[1050px] text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Order / Recipient</th><th>Tracking</th><th>Courier</th><th>Destination</th><th>Warehouse route</th><th>Fee / COD</th><th>Status</th><th>Updated</th><th className="px-4">Action</th></tr></thead><tbody>
           {isLoading && <tr><td colSpan={9} className="p-8 text-center">Loading shipments…</td></tr>}
           {error && <tr><td colSpan={8} className="p-8 text-center text-destructive">{(error as Error).message}</td></tr>}
@@ -254,7 +226,7 @@ function DeliveryPage() {
       <TabsContent value="cod"><Card><CardContent className="overflow-x-auto p-0"><table className="w-full text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Order / Tracking</th><th>Amount</th><th>Status</th><th>Recorded</th></tr></thead><tbody>{codRows.map((c: Row) => <tr key={c.id} className="border-t"><td className="px-4 py-3">#{c.shipment?.order?.order_no ?? "—"}<p className="text-xs text-muted-foreground">{c.shipment?.tracking_number ?? "No tracking"}</p></td><td>{formatKS(c.amount)}</td><td><Badge variant="outline">{c.status}</Badge></td><td>{formatDateTime(c.created_at)}</td></tr>)}{!codRows.length && <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">No COD records</td></tr>}</tbody></table></CardContent></Card></TabsContent>
     </Tabs>
     <Dialog open={shipmentOpen} onOpenChange={setShipmentOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Create delivery shipment</DialogTitle></DialogHeader><div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1"><Label>Order</Label><Select value={orderId} onValueChange={v => { const o=orders.find((x:Row)=>x.id===v); setOrderId(v); setRecipient(o?.customer_name??""); setPhone(o?.customer_phone??""); setAddress(o?.customer?.address??""); setCity(o?.customer?.city??""); setRegion(o?.customer?.region??""); setCod(o?.payment_status==="paid"?"0":String(o?.balance_amount??o?.total??0)); }}><SelectTrigger><SelectValue placeholder="Select order" /></SelectTrigger><SelectContent>{orders.map((o:Row)=><SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-1"><Label>Order (optional)</Label><Select value={orderId} onValueChange={v => { const o=orders.find((x:Row)=>x.id===v); setOrderId(v); setRecipient(o?.customer_name??""); setPhone(o?.customer_phone??""); setAddress(o?.customer?.address??""); setCity(o?.customer?.city??""); setRegion(o?.customer?.region??""); setCod(o?.payment_status==="paid"?"0":String(o?.balance_amount??o?.total??0)); }}><SelectTrigger><SelectValue placeholder="No order — enter details manually" /></SelectTrigger><SelectContent><SelectItem value="none">Manual shipment (no order)</SelectItem>{orders.map((o:Row)=><SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Courier</Label><Select value={courierId} onValueChange={setCourierId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{couriers.filter((c:Row)=>c.is_active).map((c:Row)=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Origin warehouse (optional)</Label><Select value={originWarehouseId} onValueChange={setOriginWarehouseId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not assigned</SelectItem>{warehouses.map((w:Row)=><SelectItem key={w.id} value={w.id}>{w.branch?.name ?? "Branch"} · {w.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Destination warehouse (optional)</Label><Select value={destinationWarehouseId} onValueChange={setDestinationWarehouseId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not assigned</SelectItem>{warehouses.map((w:Row)=><SelectItem key={w.id} value={w.id}>{w.branch?.name ?? "Branch"} · {w.name}</SelectItem>)}</SelectContent></Select></div>
@@ -266,6 +238,5 @@ function DeliveryPage() {
     </div><DialogFooter><Button variant="outline" onClick={()=>setShipmentOpen(false)}>Cancel</Button><Button disabled={saving} onClick={()=>void createShipment()}>{saving?"Saving…":"Create shipment"}</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={courierOpen} onOpenChange={setCourierOpen}><DialogContent><DialogHeader><DialogTitle>Add courier</DialogTitle></DialogHeader><div className="space-y-3"><div className="space-y-1"><Label>Name</Label><Input value={courierName} onChange={e=>setCourierName(e.target.value)} /></div><div className="space-y-1"><Label>Phone</Label><Input value={courierPhone} onChange={e=>setCourierPhone(e.target.value)} /></div><div className="space-y-1"><Label>Service area</Label><Input value={courierArea} onChange={e=>setCourierArea(e.target.value)} /></div></div><DialogFooter><Button variant="outline" onClick={()=>setCourierOpen(false)}>Cancel</Button><Button disabled={saving} onClick={()=>void saveCourier()}>Save courier</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={!!selected} onOpenChange={v=>!v&&setSelected(null)}><DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>Shipment details · #{selected?.order?.order_no ?? "—"}</DialogTitle></DialogHeader>{selected && <div className="space-y-4"><div className="grid grid-cols-2 gap-3 text-sm"><div><p className="text-muted-foreground">Recipient</p><p className="font-medium">{selected.recipient_name}</p></div><div><p className="text-muted-foreground">Phone</p><p>{selected.recipient_phone}</p></div><div className="col-span-2"><p className="text-muted-foreground">Address</p><p>{[selected.address_line,selected.city,selected.region].filter(Boolean).join(", ")}</p></div><div><p className="text-muted-foreground">Tracking</p><p>{selected.tracking_number ?? "—"}</p></div><div><p className="text-muted-foreground">Status</p><Badge>{statusLabel[selected.status] ?? selected.status}</Badge></div></div><div className="space-y-2"><Label>Update note</Label><Textarea value={eventNote} onChange={e=>setEventNote(e.target.value)} placeholder="Optional status update note" /><div className="flex flex-wrap gap-2">{(nextStatuses[selected.status] ?? []).map(s=><Button key={s} size="sm" variant="outline" onClick={()=>void updateStatus(selected,s)}>{statusLabel[s]}</Button>)}</div></div>{Number(selected.cod_amount)>0 && selected.cod_status==="pending" && <Button variant="outline" onClick={()=>void recordCod(selected)}><Wallet className="mr-2 h-4 w-4" />Record COD collected · {formatKS(selected.cod_amount)}</Button>}<div><h3 className="mb-2 text-sm font-semibold">Status timeline</h3>{events.map((ev:Row)=><div key={ev.id} className="border-l-2 border-primary/30 py-1 pl-3 text-sm"><p className="font-medium">{statusLabel[ev.new_status] ?? ev.new_status}</p>{ev.note && <p className="text-muted-foreground">{ev.note}</p>}<p className="text-xs text-muted-foreground">{formatDateTime(ev.created_at)}</p></div>)}{!events.length&&<p className="text-sm text-muted-foreground">No timeline events yet.</p>}</div></div>}</DialogContent></Dialog>
-    <BarcodeScanner open={scannerOpen} onOpenChange={setScannerOpen} onDetected={handleWaybillScan} formats={["qr_code", "code_128", "code_39", "ean_13", "ean_8", "upc_a", "upc_e"]} />
   </div>;
 }
