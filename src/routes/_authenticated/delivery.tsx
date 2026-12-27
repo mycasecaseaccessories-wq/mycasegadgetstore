@@ -132,7 +132,7 @@ function DeliveryPage() {
     await Promise.all(["delivery-shipments", "delivery-couriers", "delivery-cod", "delivery-events", "orders"].map(queryKey => qc.invalidateQueries({ queryKey: [queryKey] })));
   };
   const openShipment = (order?: Row) => {
-    setOrderId(order?.id ?? "");
+    setOrderId(order?.id ?? "none");
     setRecipient(order?.customer_name ?? "");
     setPhone(order?.customer_phone ?? "");
     setAddress(order?.customer?.address ?? "");
@@ -149,7 +149,7 @@ function DeliveryPage() {
     setSaving(true);
     try {
       const { data, error } = await (supabase.from("delivery_shipments" as any) as any).insert({
-        order_id: orderId || null, courier_id: courierId === "none" ? null : courierId,
+        order_id: orderId && orderId !== "none" ? orderId : null, courier_id: courierId === "none" ? null : courierId,
         origin_warehouse_id: originWarehouseId === "none" ? null : originWarehouseId,
         destination_warehouse_id: destinationWarehouseId === "none" ? null : destinationWarehouseId,
         destination_branch_id: destinationWarehouseId === "none" ? null : (warehouses.find((w: Row) => w.id === destinationWarehouseId)?.branch_id ?? null),
@@ -226,7 +226,7 @@ function DeliveryPage() {
       <TabsContent value="cod"><Card><CardContent className="overflow-x-auto p-0"><table className="w-full text-sm"><thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Order / Tracking</th><th>Amount</th><th>Status</th><th>Recorded</th></tr></thead><tbody>{codRows.map((c: Row) => <tr key={c.id} className="border-t"><td className="px-4 py-3">#{c.shipment?.order?.order_no ?? "—"}<p className="text-xs text-muted-foreground">{c.shipment?.tracking_number ?? "No tracking"}</p></td><td>{formatKS(c.amount)}</td><td><Badge variant="outline">{c.status}</Badge></td><td>{formatDateTime(c.created_at)}</td></tr>)}{!codRows.length && <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">No COD records</td></tr>}</tbody></table></CardContent></Card></TabsContent>
     </Tabs>
     <Dialog open={shipmentOpen} onOpenChange={setShipmentOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Create delivery shipment</DialogTitle></DialogHeader><div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1"><Label>Order (optional)</Label><Select value={orderId} onValueChange={v => { const o=orders.find((x:Row)=>x.id===v); setOrderId(v); setRecipient(o?.customer_name??""); setPhone(o?.customer_phone??""); setAddress(o?.customer?.address??""); setCity(o?.customer?.city??""); setRegion(o?.customer?.region??""); setCod(o?.payment_status==="paid"?"0":String(o?.balance_amount??o?.total??0)); }}><SelectTrigger><SelectValue placeholder="No order — enter details manually" /></SelectTrigger><SelectContent>{orders.map((o:Row)=><SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-1"><Label>Order (optional)</Label><Select value={orderId} onValueChange={v => { const o=orders.find((x:Row)=>x.id===v); setOrderId(v); setRecipient(o?.customer_name??""); setPhone(o?.customer_phone??""); setAddress(o?.customer?.address??""); setCity(o?.customer?.city??""); setRegion(o?.customer?.region??""); setCod(o?.payment_status==="paid"?"0":String(o?.balance_amount??o?.total??0)); }}><SelectTrigger><SelectValue placeholder="No order — enter details manually" /></SelectTrigger><SelectContent><SelectItem value="none">Manual shipment (no order)</SelectItem>{orders.map((o:Row)=><SelectItem key={o.id} value={o.id}>#{o.order_no} · {o.customer_name ?? "Customer"}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Courier</Label><Select value={courierId} onValueChange={setCourierId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{couriers.filter((c:Row)=>c.is_active).map((c:Row)=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Origin warehouse (optional)</Label><Select value={originWarehouseId} onValueChange={setOriginWarehouseId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not assigned</SelectItem>{warehouses.map((w:Row)=><SelectItem key={w.id} value={w.id}>{w.branch?.name ?? "Branch"} · {w.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-1"><Label>Destination warehouse (optional)</Label><Select value={destinationWarehouseId} onValueChange={setDestinationWarehouseId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not assigned</SelectItem>{warehouses.map((w:Row)=><SelectItem key={w.id} value={w.id}>{w.branch?.name ?? "Branch"} · {w.name}</SelectItem>)}</SelectContent></Select></div>
